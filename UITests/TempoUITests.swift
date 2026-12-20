@@ -44,10 +44,10 @@ final class TempoUITests: XCTestCase {
     private func signInAndWait() {
         signIn()
         XCTAssertTrue(app.buttons["tileLive"].waitForExistence(timeout: 30), "Home did not appear after signing in")
-        // iOS offers to keep the password once the sign-in screen has gone; the offer covers
-        // the app until it is answered.
+        // iOS offers to keep the password once the sign-in screen has gone, and the offer
+        // covers the app until it is answered. On a busy machine it can take a while to come.
         let offer = app.buttons["Not Now"]
-        if offer.waitForExistence(timeout: 6) { offer.tap() }
+        if offer.waitForExistence(timeout: 20) { offer.tap() }
         let done = NSPredicate(format: "label BEGINSWITH 'Library updated'")
         let status = app.staticTexts.matching(identifier: "status").matching(done).firstMatch
         XCTAssertTrue(status.waitForExistence(timeout: 90), "the lists were not downloaded")

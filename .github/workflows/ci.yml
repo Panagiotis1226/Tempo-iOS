@@ -121,6 +121,12 @@ jobs:
                       shutil.copy(source, os.path.join(kept, name))
           print("\n".join(sorted(os.listdir(kept))))
           EOF
+      - name: Collect crash reports
+        if: always()
+        run: |
+          mkdir -p build/crashes
+          cp ~/Library/Logs/DiagnosticReports/Tempo*.ips build/crashes/ 2>/dev/null || true
+          ls build/crashes
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -130,6 +136,7 @@ jobs:
             build/xcodebuild.log
             build/panel.log
             build/app.log
+            build/crashes
           if-no-files-found: warn
 
   ipa:
