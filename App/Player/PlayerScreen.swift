@@ -85,6 +85,9 @@ private struct PlayerView: View {
     private func show() {
         controls = true
         hiding?.cancel()
+        // The UI tests start the app with "-controlsStay YES": a test takes seconds over each
+        // step and cannot count on finding a button that leaves by itself.
+        if UserDefaults.standard.bool(forKey: "controlsStay") { return }
         hiding = Task {
             try? await Task.sleep(nanoseconds: 5_000_000_000)
             // Controls stay up while paused or while something is wrong: that is when they are needed.

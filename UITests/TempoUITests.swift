@@ -14,7 +14,8 @@ final class TempoUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-reset"]
+        // The player's controls stay up: see `PlayerView.show`.
+        app.launchArguments = ["-uitest-reset", "-controlsStay", "YES"]
         app.launch()
     }
 
