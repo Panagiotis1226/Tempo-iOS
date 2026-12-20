@@ -42,7 +42,7 @@ final class PlayerEngine {
         player = VLCMediaPlayer()
         player.drawable = surface
         observer = NotificationCenter.default.addObserver(
-            forName: Notification.Name("VLCMediaPlayerStateChangedNotification"), object: player, queue: .main
+            forName: VLCMediaPlayer.stateChangedNotification, object: player, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.stateChanged()
@@ -158,7 +158,7 @@ final class PlayerEngine {
 
     // MARK: - Tracks
 
-    private func tracks(_ list: [VLCMediaPlayerTrack], fallback: String) -> [Track] {
+    private func tracks(_ list: [VLCMediaPlayer.Track], fallback: String) -> [Track] {
         list.enumerated().map { n, track in
             var name = track.trackName
             if name.isEmpty { name = track.language ?? "" }
