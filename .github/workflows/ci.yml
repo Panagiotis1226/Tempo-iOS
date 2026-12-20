@@ -1,0 +1,156 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# A branch of this repository is built by its push. The pull_request run is for forks, so
+# each job skips it for branches that live here.
+jobs:
+  core:
+    name: Core (Linux)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    container: swift:6.1-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install SQLite headers and Python
+        run: apt-get update && apt-get install -y --no-install-recommends libsqlite3-dev python3
+      - name: Test against the mock panel
+        run: |
+          python3 Tools/mock_panel.py --port 8097 > panel.log 2>&1 &
+          sleep 1
+          TEMPO_TEST_PANEL=127.0.0.1:8097 swift test --package-path TempoCore
+
+  app:
+    name: App (simulator)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v6
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -version
+      - name: Test the core package
+        run: swift test --package-path TempoCore
+      - name: Start the mock panel
+        run: |
+          # An ordinary host name, so sign-in exercises plain http to something that is not
+          # an address the system treats as local.
+          echo "127.0.0.1 tv.tempo.test" | sudo tee -a /etc/hosts
+          mkdir -p build
+          python3 Tools/mock_panel.py --port 8080 > build/panel.log 2>&1 &
+          sleep 1
+          curl -fsS "http://tv.tempo.test:8080/player_api.php?username=demo&password=demo" | head -c 200
+      - name: Pick a simulator
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_ENV"
+          import json, subprocess
+          found = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
+          def version(runtime):
+              return [int(n) for n in runtime.rsplit("iOS-", 1)[1].split("-")]
+          runtimes = sorted((r for r in found if "iOS-" in r and found[r]), key=version)
+          phones = [d for d in found[runtimes[-1]] if d["name"].startswith("iPhone")]
+          # A plain model rather than a Pro Max or an "e": the middle of the range.
+          plain = [d for d in phones if d["name"].split()[-1].isdigit()] or phones
+          print("SIMULATOR=" + plain[0]["udid"])
+          print("SIMULATOR_NAME=" + plain[0]["name"] + " on " + runtimes[-1].rsplit(".", 1)[1])
+          EOF
+      - name: Build and run the UI tests
+        env:
+          TEST_RUNNER_TEMPO_UITEST_SERVER: tv.tempo.test:8080
+        run: |
+          echo "Testing on $SIMULATOR_NAME"
+          xcrun simctl boot "$SIMULATOR" || true
+          set -o pipefail
+          xcodebuild test \
+            -project Tempo.xcodeproj -scheme Tempo \
+            -destination "id=$SIMULATOR" \
+            -derivedDataPath build/derived \
+            -resultBundlePath build/Tests.xcresult \
+            -skipPackagePluginValidation \
+            2>&1 | tee build/xcodebuild.log \
+            | grep -E "error:|Test Case|Test Suite|passed|failed|\*\* |Resolve Package|Fetching|Compiling Tempo|Testing started" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" build/xcodebuild.log
+      - name: Report errors
+        if: failure()
+        run: python3 Tools/ci/report.py build/xcodebuild.log
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p build/screenshots
+          xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/screenshots || true
+          # Attachments come out under generated names; the manifest says which is which.
+          python3 - <<'EOF' || true
+          import json, os, re, shutil
+          folder = "build/screenshots"
+          manifest = os.path.join(folder, "manifest.json")
+          if os.path.exists(manifest):
+              for test in json.load(open(manifest)):
+                  for item in test.get("attachments", []):
+                      source = os.path.join(folder, item["exportedFileName"])
+                      name = re.sub(r"_\d+_[0-9A-F-]{36}(\.\w+)$", r"\1", item.get("suggestedHumanReadableName", item["exportedFileName"]))
+                      if os.path.exists(source):
+                          shutil.move(source, os.path.join(folder, name))
+          print(sorted(os.listdir(folder)))
+          EOF
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ui-test-results
+          path: |
+            build/screenshots
+            build/xcodebuild.log
+            build/panel.log
+          if-no-files-found: warn
+
+  ipa:
+    name: IPA (unsigned)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build for a device without signing
+        run: |
+          mkdir -p build
+          set -o pipefail
+          xcodebuild build \
+            -project Tempo.xcodeproj -scheme Tempo -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/derived \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            2>&1 | tee build/xcodebuild.log | grep -E "error:|\*\* |Resolve Package|Fetching" || true
+          grep -q "\*\* BUILD SUCCEEDED \*\*" build/xcodebuild.log
+      - name: Report errors
+        if: failure()
+        run: python3 Tools/ci/report.py build/xcodebuild.log
+      - name: Package the IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/derived/Build/Products/Release-iphoneos/Tempo.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../Tempo-unsigned.ipa Payload)
+          ls -lh build/Tempo-unsigned.ipa
+          /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" build/ipa/Payload/Tempo.app/Info.plist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Tempo-unsigned-ipa
+          path: build/Tempo-unsigned.ipa
+          if-no-files-found: error
