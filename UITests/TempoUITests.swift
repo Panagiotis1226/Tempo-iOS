@@ -15,7 +15,7 @@ final class TempoUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         // The player's controls stay up: see `PlayerView.show`.
-        app.launchArguments = ["-uitest-reset", "-controlsStay", "YES"]
+        app.launchArguments = ["-uitest-reset", "-controlsStay", "YES", "-vlcLog", "YES"]
         app.launch()
     }
 

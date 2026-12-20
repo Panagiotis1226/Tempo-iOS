@@ -127,6 +127,11 @@ jobs:
           mkdir -p build/crashes
           cp ~/Library/Logs/DiagnosticReports/Tempo*.ips build/crashes/ 2>/dev/null || true
           ls build/crashes
+          # VLC's own log, which the UI tests ask the app to keep.
+          mkdir -p build/vlc
+          data=$(xcrun simctl get_app_container "$SIMULATOR" app.tempo.player data 2>/dev/null || true)
+          if [ -n "$data" ]; then cp "$data"/tmp/vlc-*.log build/vlc/ 2>/dev/null || true; fi
+          ls -la build/vlc
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -137,6 +142,7 @@ jobs:
             build/panel.log
             build/app.log
             build/crashes
+            build/vlc
           if-no-files-found: warn
 
   ipa:

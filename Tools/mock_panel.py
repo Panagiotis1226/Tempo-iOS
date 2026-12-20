@@ -288,6 +288,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "HEAD":
             return
         left = end - start + 1
+        asked = left
         rate = size / seconds * args.movie_speed if seconds and args.movie_speed > 0 else 0
         burst = 64 * 1024 if rate else left
         with open(path, "rb") as f:
@@ -305,6 +306,8 @@ class Handler(BaseHTTPRequestHandler):
                     burst = 0
             except (BrokenPipeError, ConnectionResetError, OSError):
                 pass
+        if args.verbose and seconds:
+            sys.stderr.write("%s   bytes %d-%d: sent %d of %d\n" % (time.strftime("%H:%M:%S"), start, end, asked - left, asked))
 
     def live(self):
         """The clip over and over at about the speed it plays, like a channel that never ends."""

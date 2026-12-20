@@ -52,6 +52,8 @@ final class PlayerModel: ObservableObject {
     private var openedAt = Date()
     private var quiet = QuietWatch()
     private var seeking: (target: Int64, since: Date)?
+    /// When the last seek was asked for; what happens in the seconds after is written down.
+    private var soughtAt: Date?
     private var subtitlesChosen = false
     private var startedAt = Date.distantPast
     private var pending: Task<Void, Never>?
@@ -313,6 +315,10 @@ final class PlayerModel: ObservableObject {
             }
         }
         if seeking == nil && now != position && !settled { position = now }
+        if let since = soughtAt, ticks % 4 == 0 {
+            playerLog.info("after seek: at \(now), received \(self.engine.bytesRead), pictures \(self.engine.picturesShown), playing \(self.engine.isPlaying)")
+            if Date().timeIntervalSince(since) > 14 { soughtAt = nil }
+        }
         let length = engine.duration
         if length != duration { duration = length }
         let canSeek = engine.isSeekable && length > 0
@@ -422,6 +428,7 @@ final class PlayerModel: ObservableObject {
         engine.seek(to: ms)
         position = ms
         seeking = (ms, Date())
+        soughtAt = Date()
     }
 
     func skip(_ seconds: Int64) {

@@ -33,6 +33,7 @@ final class PlayerEngine {
     private static let prepared: Void = {
         // Player events on the main queue, as everything that listens to them is UI.
         VLCLibrary.sharedEventsConfiguration = VLCEventsLegacyConfiguration()
+        VLCLog.startIfAsked()
     }()
 
     init() {
