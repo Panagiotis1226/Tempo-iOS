@@ -215,13 +215,14 @@ final class PlayerEngine {
             rows.append(("Video", text))
         }
         if let audio = player.audioTracks.first(where: { $0.isSelected }) ?? player.audioTracks.first {
-            var text = audio.codecName()
+            // VLC has no name for some sound formats; the line then starts with what it does know.
+            var parts = [audio.codecName()]
             if let a = audio.audio {
-                if a.channelsNumber > 0 { text += "  ·  \(a.channelsNumber) ch" }
-                if a.rate > 0 { text += "  ·  \(a.rate / 1000) kHz" }
+                if a.channelsNumber > 0 { parts.append("\(a.channelsNumber) ch") }
+                if a.rate > 0 { parts.append("\(a.rate / 1000) kHz") }
             }
-            if let language = audio.language, !language.isEmpty { text += "  ·  \(language)" }
-            rows.append(("Audio", text))
+            if let language = audio.language { parts.append(language) }
+            rows.append(("Audio", parts.filter { !$0.isEmpty }.joined(separator: "  ·  ")))
         }
         if let stats = player.media?.statistics {
             // VLC reports megabytes per second here; people expect megabits.
