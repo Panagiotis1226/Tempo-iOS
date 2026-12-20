@@ -75,6 +75,7 @@ TempoCore/         Swift package, Foundation and SQLite only. Everything that
     Repo           users, settings, refresh, guide, continue watching
     Playlist       what the player is working through; last channel
     FreezeWatch    notices a picture that stopped under playing sound
+    QuietWatch     notices a channel that stopped sending
   Tests            FakePanel is an in-memory provider with fault switches
 App/               the SwiftUI app
   AppModel         shared state; republishes Repo changes to the screens
@@ -131,6 +132,13 @@ conversation that led to the code.
 - **VLCKit reports the old stream stopping after a new one was asked for.**
   `PlayerEngine` ignores events until the new stream says it is opening. Keep
   that gate when touching `open` or `stop`.
+- **VLCKit does not keep a stream's media alive for its own events.** An event
+  about the stream being left can arrive after the player has let go of its
+  media, and the app is gone. `PlayerEngine.outlive` holds the old media for a
+  while; keep that call wherever the media is replaced or the player shut down.
+- **HLS arrives a piece at a time.** Nothing is received between pieces while
+  the picture carries on, so "no data for a while" is not a lost channel.
+  `QuietWatch` also wants the playback clock to stand still.
 - **A live stream that "ends" has dropped.** `PlayerModel` retries it, switching
   between MPEG-TS and HLS; do not treat it as finished.
 - **Every push goes through `Navigator`.** The stack is driven by one list of
@@ -180,7 +188,9 @@ gh run view <run-id> --log-failed
 - **Core (Linux)** runs the package tests, including against the mock panel.
 - **App (simulator)** generates the project, builds, and runs the UI tests.
   Compile errors appear as annotations on the run; screenshots and the full
-  log are in the `ui-test-results` artifact.
+  log are in the `ui-test-results` artifact, with the player's own log
+  (`app.log`), the mock panel's requests and any crash report. A test that
+  "lost the app" is a crash: read the report before anything else.
 - **IPA (unsigned)** builds for a device without signing and uploads
   `Tempo-unsigned.ipa`.
 
