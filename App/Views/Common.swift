@@ -208,7 +208,9 @@ struct PinPrompt: View {
                     .onChange(of: pin) { now in
                         let digits = String(now.filter(\.isNumber).prefix(8))
                         if digits != now { pin = digits }
-                        wrong = false
+                        // Emptying the field after a wrong PIN arrives here too, and must
+                        // not take the message away before it has been read.
+                        if !digits.isEmpty { wrong = false }
                     }
                 if wrong {
                     Text("Wrong PIN")
