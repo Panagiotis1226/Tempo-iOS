@@ -47,7 +47,14 @@ final class TempoUITests: XCTestCase {
         // iOS offers to keep the password once the sign-in screen has gone, and the offer
         // covers the app until it is answered. On a busy machine it can take a while to come.
         let offer = app.buttons["Not Now"]
-        if offer.waitForExistence(timeout: 20) { offer.tap() }
+        if offer.waitForExistence(timeout: 20) {
+            // A tap that arrives while the offer is still sliding in does nothing.
+            for _ in 0..<4 where offer.exists {
+                offer.tap()
+                let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: offer)
+                if XCTWaiter().wait(for: [gone], timeout: 3) == .completed { break }
+            }
+        }
         let done = NSPredicate(format: "label BEGINSWITH 'Library updated'")
         let status = app.staticTexts.matching(identifier: "status").matching(done).firstMatch
         XCTAssertTrue(status.waitForExistence(timeout: 90), "the lists were not downloaded")

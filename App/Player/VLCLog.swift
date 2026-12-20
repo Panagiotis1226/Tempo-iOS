@@ -4,7 +4,8 @@ import VLCKit
 /// VLC's own account of what it is doing, written to a file in the app's temporary folder.
 ///
 /// It is off unless the app is started with "-vlcLog YES", as the UI tests do: the log is
-/// long, and it is only of use to someone working out why a stream misbehaves.
+/// long, it is only of use to someone working out why a stream misbehaves, and it holds
+/// stream addresses, which carry the viewer's sign-in.
 final class VLCLog: NSObject, VLCLogging {
     var level = VLCLogLevel(rawValue: 3) ?? VLCLogLevel(rawValue: 0)!      // 3 is everything
 
