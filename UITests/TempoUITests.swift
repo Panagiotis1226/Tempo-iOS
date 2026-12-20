@@ -37,15 +37,16 @@ final class TempoUITests: XCTestCase {
         pass.tap()
         pass.typeText(password)
         app.buttons["signIn"].tap()
-        // iOS may offer to keep the password; the offer covers the app until it is answered.
-        let offer = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Not Now"]
-        if offer.waitForExistence(timeout: 4) { offer.tap() }
     }
 
     /// Signs in and waits until all three lists have arrived.
     private func signInAndWait() {
         signIn()
         XCTAssertTrue(app.buttons["tileLive"].waitForExistence(timeout: 30), "Home did not appear after signing in")
+        // iOS offers to keep the password once the sign-in screen has gone; the offer covers
+        // the app until it is answered.
+        let offer = app.buttons["Not Now"]
+        if offer.waitForExistence(timeout: 6) { offer.tap() }
         let done = NSPredicate(format: "label BEGINSWITH 'Library updated'")
         let status = app.staticTexts.matching(identifier: "status").matching(done).firstMatch
         XCTAssertTrue(status.waitForExistence(timeout: 90), "the lists were not downloaded")
