@@ -37,6 +37,9 @@ final class TempoUITests: XCTestCase {
         pass.tap()
         pass.typeText(password)
         app.buttons["signIn"].tap()
+        // iOS may offer to keep the password; the offer covers the app until it is answered.
+        let offer = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Not Now"]
+        if offer.waitForExistence(timeout: 4) { offer.tap() }
     }
 
     /// Signs in and waits until all three lists have arrived.
