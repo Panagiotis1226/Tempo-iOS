@@ -1,0 +1,66 @@
+# The Xcode project is generated from this file with XcodeGen and is not kept in the
+# repository:  brew install xcodegen && xcodegen generate
+name: Tempo
+options:
+  bundleIdPrefix: app.tempo
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    DEVELOPMENT_TEAM: ""
+packages:
+  VLCKit:
+    url: https://github.com/videolan/vlckit
+    exactVersion: 4.0.0-b1
+  TempoCore:
+    path: TempoCore
+targets:
+  Tempo:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    dependencies:
+      - package: VLCKit
+        product: VLCKit
+      - package: TempoCore
+        product: TempoCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.tempo.player
+        PRODUCT_NAME: Tempo
+        INFOPLIST_FILE: App/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: "NO"
+  TempoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Tempo
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.tempo.player.uitests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: Tempo
+schemes:
+  Tempo:
+    build:
+      targets:
+        Tempo: all
+        TempoUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - TempoUITests
+    archive:
+      config: Release
