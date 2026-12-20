@@ -23,6 +23,8 @@ private struct PlayerView: View {
     @State private var typed = ""
     /// Where the thumb is while the position bar is being dragged.
     @State private var scrub: Double?
+    @State private var dragging = false
+    @State private var settling: Task<Void, Never>?
 
     init(app: AppModel) {
         _model = StateObject(wrappedValue: PlayerModel(app: app))
@@ -203,12 +205,10 @@ private struct PlayerView: View {
         let at = scrub ?? Double(min(model.position, model.duration))
         return VStack(spacing: 2) {
             Slider(
-                value: Binding(get: { at }, set: { scrub = $0 }), in: 0...length,
-                onEditingChanged: { dragging in
-                    if !dragging, let target = scrub {
-                        model.seek(to: Int64(target))
-                        scrub = nil
-                    }
+                value: Binding(get: { at }, set: { scrubbed(to: $0) }), in: 0...length,
+                onEditingChanged: { held in
+                    dragging = held
+                    settleScrub()
                     show()
                 }
             )
@@ -223,6 +223,30 @@ private struct PlayerView: View {
             }
             .font(.caption.monospacedDigit())
             .foregroundStyle(.white.opacity(0.8))
+        }
+    }
+
+    // The slider does not promise an order. It can hand over its last value after saying
+    // the drag has ended, and VoiceOver changes the value with no drag at all. So nothing
+    // here waits for "ended" alone: the movie goes to wherever the bar has come to rest,
+    // shortly after the last change, and the bar is then given back to the player.
+    private func scrubbed(to value: Double) {
+        // A value that is where the movie already is, with no finger down, is the slider
+        // echoing the player rather than somebody moving it.
+        if scrub == nil, !dragging, abs(value - Double(model.position)) < 500 { return }
+        scrub = value
+        settleScrub()
+    }
+
+    private func settleScrub() {
+        settling?.cancel()
+        // While a finger is down a pause in the drag is not yet a decision; allow it longer.
+        let wait: UInt64 = dragging ? 1_200_000_000 : 250_000_000
+        settling = Task {
+            try? await Task.sleep(nanoseconds: wait)
+            guard !Task.isCancelled, let target = scrub else { return }
+            model.seek(to: Int64(target))
+            scrub = nil
         }
     }
 

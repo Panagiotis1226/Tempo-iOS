@@ -317,7 +317,7 @@ final class PlayerModel: ObservableObject {
         if seeking == nil && now != position && !settled { position = now }
         if let since = soughtAt, ticks % 4 == 0 {
             playerLog.info("after seek: at \(now), received \(self.engine.bytesRead), pictures \(self.engine.picturesShown), playing \(self.engine.isPlaying)")
-            if Date().timeIntervalSince(since) > 14 { soughtAt = nil }
+            if Date().timeIntervalSince(since) > 8 { soughtAt = nil }
         }
         let length = engine.duration
         if length != duration { duration = length }
