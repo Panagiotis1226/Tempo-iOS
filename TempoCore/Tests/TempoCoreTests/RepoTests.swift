@@ -271,6 +271,26 @@ final class RepoTests: XCTestCase {
         XCTAssertEqual(none, [])
     }
 
+    func testAGuideThatCouldNotBeFetchedIsAskedForAgain() async throws {
+        let b = Bench()
+        try await b.signIn()
+        b.panel.failing["get_short_epg"] = 1
+        let failed = await b.repo.epg(1001)
+        XCTAssertEqual(failed, [])
+        let second = await b.repo.epg(1001)
+        XCTAssertEqual(second.map { $0.title }, ["Evening News", "Weather"])
+        XCTAssertEqual(b.panel.requests("get_short_epg"), 2)
+
+        // One given up on because the viewer changed channel is not remembered either.
+        b.repo.forgetGuide()
+        let repo = b.repo
+        let abandoned = Task { await repo.epg(1001) }
+        abandoned.cancel()
+        _ = await abandoned.value
+        let after = await b.repo.epg(1001)
+        XCTAssertEqual(after.map { $0.title }, ["Evening News", "Weather"])
+    }
+
     func testTheEpisodeASeriesWasLeftOnIsKept() async throws {
         let b = Bench()
         try await b.signIn()

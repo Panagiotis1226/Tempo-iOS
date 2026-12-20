@@ -757,7 +757,10 @@ public final class Repo: @unchecked Sendable {
         if let hit = lock.withLock({ epgCache[streamId] }), now.timeIntervalSince(hit.at) < Self.epgLifetime {
             return hit.list
         }
-        let list = shifted((try? await api.shortEpg(a, streamId)) ?? [])
+        // A request that failed, or was dropped because the viewer moved on, says nothing
+        // about the channel. Keeping its empty answer would hide the guide for minutes.
+        guard let fetched = try? await api.shortEpg(a, streamId), !Task.isCancelled else { return [] }
+        let list = shifted(fetched)
         lock.withLock {
             // Listings fetched for one profile must not show up under another.
             guard _account?.id == a.id else { return }
