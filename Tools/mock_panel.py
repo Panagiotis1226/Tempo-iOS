@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CLIP_TS = os.path.join(HERE, "fixtures", "clip.ts")
 CLIP_MKV = os.path.join(HERE, "fixtures", "clip.mkv")
 CLIP_TS_SECONDS = 20.0
+CLIP_MKV_SECONDS = 60.0
 
 GROUPS = ["News", "Sports", "Entertainment", "Kids", "Music", "Documentary"]
 TITLES = ["The Long Harbour", "Paper Lanterns", "North of Midnight", "Glass Orchard", "Second Winter",
@@ -206,7 +207,7 @@ class Handler(BaseHTTPRequestHandler):
             size = (200, 300) if image.group(1) == "p" else (160, 100)
             return self.send(200, png(size[0], size[1], colour(int(image.group(2)))), "image/png")
         if url.path.startswith("/timeshift/") or url.path == "/streaming/timeshift.php":
-            return self.file(CLIP_MKV, "video/x-matroska")
+            return self.file(CLIP_MKV, "video/x-matroska", CLIP_MKV_SECONDS)
         if re.match(r"^/segment/\d+\.ts$", url.path):
             return self.file(CLIP_TS, "video/mp2t")
         stream = re.match(r"^/(live|movie|series)/([^/]+)/([^/]+)/(\d+)\.(\w+)$", url.path)
@@ -214,7 +215,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404)
         kind, number, ext = stream.group(1), int(stream.group(4)), stream.group(5)
         if kind != "live":
-            return self.file(CLIP_MKV, "video/x-matroska")
+            return self.file(CLIP_MKV, "video/x-matroska", CLIP_MKV_SECONDS)
         hls_only = number % 10 == 3
         if ext == "m3u8":
             return self.send(200, live_playlist(number).encode(), "application/vnd.apple.mpegurl")
@@ -263,7 +264,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(data_table(int(q.get("stream_id", "0"))))
         return self.send_json([])
 
-    def file(self, path, kind):
+    def file(self, path, kind, seconds=0.0):
+        """A file, or the part of it asked for.
+
+        With `seconds`, how long the file plays, it is sent only a little faster than it
+        plays after a first burst, as a real server sends a film. A player then never has
+        the whole thing, and moving forward in it means asking for another part.
+        """
         size = os.path.getsize(path)
         start, end = 0, size - 1
         ranged = self.headers.get("Range", "")
@@ -280,11 +287,23 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command == "HEAD":
             return
+        left = end - start + 1
+        rate = size / seconds * args.movie_speed if seconds and args.movie_speed > 0 else 0
+        burst = 64 * 1024 if rate else left
         with open(path, "rb") as f:
             f.seek(start)
             try:
-                self.wfile.write(f.read(end - start + 1))
-            except (BrokenPipeError, ConnectionResetError):
+                while left > 0:
+                    data = f.read(min(burst or 4096, left))
+                    if not data:
+                        break
+                    self.wfile.write(data)
+                    self.wfile.flush()
+                    left -= len(data)
+                    if not burst:
+                        time.sleep(len(data) / rate)
+                    burst = 0
+            except (BrokenPipeError, ConnectionResetError, OSError):
                 pass
 
     def live(self):
@@ -319,6 +338,8 @@ def main():
     parser.add_argument("--series", type=int, default=12)
     parser.add_argument("--user", default="demo")
     parser.add_argument("--password", default="demo")
+    parser.add_argument("--movie-speed", type=float, default=1.5,
+                        help="how fast movies are sent, in times the speed they play; 0 for at once")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
