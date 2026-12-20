@@ -217,6 +217,7 @@ private struct PlayerView: View {
             .accessibilityIdentifier("playerPosition")
             HStack {
                 Text(Choices.duration(Int64(at)))
+                    .accessibilityIdentifier("playerElapsed")
                 Spacer()
                 Text(model.duration > 0 ? Choices.duration(model.duration) : "")
             }

@@ -51,6 +51,7 @@ final class PlayerModel: ObservableObject {
     private var ticks = 0
     private var openedAt = Date()
     private var quiet = QuietWatch()
+    private var seeking: (target: Int64, since: Date)?
     private var subtitlesChosen = false
     private var startedAt = Date.distantPast
     private var pending: Task<Void, Never>?
@@ -149,6 +150,7 @@ final class PlayerModel: ObservableObject {
         settled = false
         openedAt = Date()
         quiet.reset()
+        seeking = nil
         freeze.reset()
         let way = variants.indices.contains(variant) ? variants[variant] : nil
         playerLog.info("open \(e.key, privacy: .public) \(e.live ? self.format : "", privacy: .public) try \(self.retries)")
@@ -301,7 +303,16 @@ final class PlayerModel: ObservableObject {
         guard !closed, let e = entry else { return }
         ticks += 1
         let now = engine.position
-        if now != position && !settled { position = now }
+        // VLC goes on reporting the old place until it has got to the new one. The bar stays
+        // where it was put meanwhile, rather than jumping back and then forward again.
+        if let (target, since) = seeking {
+            let arrived = abs(now - target) < 2500
+            if arrived || Date().timeIntervalSince(since) > 8 {
+                playerLog.info("seek \(arrived ? "arrived" : "given up", privacy: .public) at \(now)")
+                seeking = nil
+            }
+        }
+        if seeking == nil && now != position && !settled { position = now }
         let length = engine.duration
         if length != duration { duration = length }
         let canSeek = engine.isSeekable && length > 0
@@ -407,8 +418,10 @@ final class PlayerModel: ObservableObject {
     }
 
     func seek(to ms: Int64) {
+        playerLog.info("seek to \(ms) of \(self.duration), from \(self.engine.position), seekable \(self.engine.isSeekable)")
         engine.seek(to: ms)
         position = ms
+        seeking = (ms, Date())
     }
 
     func skip(_ seconds: Int64) {

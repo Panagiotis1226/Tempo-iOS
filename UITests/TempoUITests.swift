@@ -142,6 +142,23 @@ final class TempoUITests: XCTestCase {
         showControls()
         shot("13 movie playing")
         XCTAssertFalse(app.staticTexts["playerMessage"].exists, "the movie did not play")
+
+        // The position bar and the skip buttons move a one-minute movie.
+        let bar = app.sliders["playerPosition"]
+        XCTAssertTrue(bar.isEnabled, "the position bar cannot be moved")
+        bar.adjust(toNormalizedSliderPosition: 0.75)
+        sleep(4)
+        shot("13a dragged forward")
+        XCTAssertGreaterThan(elapsed(), 36, "dragging the bar forward did not move the movie")
+        app.buttons["Back 10 seconds"].tap()
+        sleep(4)
+        let afterSkip = elapsed()
+        XCTAssertTrue((24...48).contains(afterSkip), "skipping back left the movie at \(afterSkip) s")
+        bar.adjust(toNormalizedSliderPosition: 0.3)
+        sleep(4)
+        shot("13b dragged back")
+        let afterDrag = elapsed()
+        XCTAssertTrue((8...30).contains(afterDrag), "dragging the bar back left the movie at \(afterDrag) s")
         app.buttons["playerClose"].tap()
         // It played for longer than ten seconds, so there is a place to carry on from.
         XCTAssertTrue(app.buttons["restart"].waitForExistence(timeout: 10), "no resume position was kept")
@@ -206,6 +223,12 @@ final class TempoUITests: XCTestCase {
         shot("24 remove user")
         remove.tap()
         XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 15), "removing the only user did not lead back to sign-in")
+    }
+
+    /// Where the movie is, in seconds, as the player shows it under the position bar.
+    private func elapsed() -> Int {
+        let parts = app.staticTexts["playerElapsed"].label.split(separator: ":").compactMap { Int($0) }
+        return parts.reduce(0) { $0 * 60 + $1 }
     }
 
     /// Waits until the player is on the channel with this name. The controls go away by
