@@ -143,17 +143,22 @@ final class TempoUITests: XCTestCase {
         shot("13 movie playing")
         XCTAssertFalse(app.staticTexts["playerMessage"].exists, "the movie did not play")
 
-        // The position bar and the skip buttons move a one-minute movie.
+        // The position bar and the skip buttons move a one-minute movie. The mock sends it
+        // about as fast as it plays, so moving forward means fetching a part not yet received.
         let bar = app.sliders["playerPosition"]
         XCTAssertTrue(bar.isEnabled, "the position bar cannot be moved")
-        bar.adjust(toNormalizedSliderPosition: 0.75)
+        bar.adjust(toNormalizedSliderPosition: 0.6)
         sleep(4)
         shot("13a dragged forward")
-        XCTAssertGreaterThan(elapsed(), 36, "dragging the bar forward did not move the movie")
+        let afterForward = elapsed()
+        XCTAssertGreaterThan(afterForward, 30, "dragging the bar forward did not move the movie")
+        sleep(3)
+        XCTAssertGreaterThan(elapsed(), afterForward, "the movie did not carry on after being moved")
+        XCTAssertFalse(app.staticTexts["playerMessage"].exists, "the movie stopped after being moved")
         app.buttons["Back 10 seconds"].tap()
-        sleep(4)
+        sleep(3)
         let afterSkip = elapsed()
-        XCTAssertTrue((24...48).contains(afterSkip), "skipping back left the movie at \(afterSkip) s")
+        XCTAssertTrue((20...46).contains(afterSkip), "skipping back left the movie at \(afterSkip) s")
         bar.adjust(toNormalizedSliderPosition: 0.3)
         sleep(4)
         shot("13b dragged back")
