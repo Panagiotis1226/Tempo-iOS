@@ -154,6 +154,21 @@ def data_table(stream_id):
     return {"epg_listings": rows}
 
 
+def live_playlist(number):
+    """A channel as HLS: a window of three pieces that moves on with the clock and never ends.
+
+    Every piece is the same clip, so each one starts its timestamps again and is marked as a
+    break in the stream.
+    """
+    piece = int(CLIP_TS_SECONDS)
+    newest = int(time.time()) // piece
+    lines = ["#EXTM3U", "#EXT-X-VERSION:3", f"#EXT-X-TARGETDURATION:{piece}",
+             f"#EXT-X-MEDIA-SEQUENCE:{newest - 2}", f"#EXT-X-DISCONTINUITY-SEQUENCE:{newest - 2}"]
+    for n in range(newest - 2, newest + 1):
+        lines += ["#EXT-X-DISCONTINUITY", f"#EXTINF:{piece}.0,", f"/segment/{number}.ts?n={n}"]
+    return "\n".join(lines) + "\n"
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -202,9 +217,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.file(CLIP_MKV, "video/x-matroska")
         hls_only = number % 10 == 3
         if ext == "m3u8":
-            body = ("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:21\n#EXT-X-MEDIA-SEQUENCE:0\n"
-                    f"#EXTINF:20.0,\n/segment/{number}.ts\n#EXT-X-ENDLIST\n").encode()
-            return self.send(200, body, "application/vnd.apple.mpegurl")
+            return self.send(200, live_playlist(number).encode(), "application/vnd.apple.mpegurl")
         if hls_only:
             return self.send(404)
         return self.live()
