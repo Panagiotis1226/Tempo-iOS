@@ -129,11 +129,11 @@ struct PosterTile: View {
                             .padding(.bottom, 6)
                     }
                 }
-            // Two lines are always kept for the name, so a row of posters lines up.
-            Text(item.name + "\n")
+            // In a grid two lines are always kept for the name, so a row of posters lines up.
+            Text(item.name)
                 .font(.caption)
                 .foregroundStyle(Theme.text)
-                .lineLimit(2)
+                .lineLimit(2, reservesSpace: width == nil)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let caption {

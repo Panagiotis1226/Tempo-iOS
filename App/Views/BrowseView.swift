@@ -131,10 +131,12 @@ struct BrowseView: View {
     }
 
     private func fixed(_ title: String, _ symbol: String, _ count: Int, _ source: ListSpec.Source) -> some View {
-        NavigationLink(value: Route.list(ListSpec(kind: kind, source: source, title: title))) {
+        let spec = ListSpec(kind: kind, source: source, title: title)
+        return NavigationLink(value: Route.list(spec)) {
             line(title, symbol, count, locked: false)
         }
         .listRowBackground(Theme.card)
+        .accessibilityIdentifier("list-\(spec.tag.isEmpty ? "catchup" : spec.tag)")
     }
 
     private func row(_ category: TempoCore.Category) -> some View {

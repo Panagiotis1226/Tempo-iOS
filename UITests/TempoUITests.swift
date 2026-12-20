@@ -206,4 +206,178 @@ final class TempoUITests: XCTestCase {
         remove.tap()
         XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 15), "removing the only user did not lead back to sign-in")
     }
+
+    /// Waits until the player is on the channel with this name. The controls go away by
+    /// themselves, so they are brought back whenever the name is not on screen.
+    private func waitForTitle(_ text: String, timeout: TimeInterval = 25) {
+        let title = app.staticTexts["playerTitle"]
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if !title.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22)).tap() }
+            if title.exists, title.label == text { return }
+            usleep(700_000)
+        }
+        XCTFail("the player never showed \(text)")
+    }
+
+    /// Waits for a stream to start and fails if the player is still complaining afterwards.
+    private func expectPlaying(_ what: String, after seconds: UInt32) {
+        XCTAssertTrue(app.staticTexts["playerTitle"].waitForExistence(timeout: 20), "the player did not open for \(what)")
+        sleep(seconds)
+        showControls()
+        XCTAssertFalse(app.staticTexts["playerMessage"].exists, "\(what) did not play")
+    }
+
+    func testPlayerFeatures() {
+        signInAndWait()
+
+        // A channel the panel only serves as HLS: the first try fails and the other format plays.
+        app.buttons["tileLive"].tap()
+        XCTAssertTrue(app.buttons["list-all"].waitForExistence(timeout: 15))
+        app.buttons["list-all"].tap()
+        XCTAssertTrue(app.buttons["channel-1003"].waitForExistence(timeout: 15))
+        app.buttons["channel-1003"].tap()
+        expectPlaying("the HLS-only channel", after: 14)
+        XCTAssertEqual(app.staticTexts["playerTitle"].label, "Entertainment 1")
+        app.buttons["playerOptions"].tap()
+        XCTAssertTrue(app.staticTexts["Picture size"].waitForExistence(timeout: 10))
+        for _ in 0..<3 where !app.staticTexts["HLS"].exists { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(app.staticTexts["HLS"].waitForExistence(timeout: 5), "the channel is not playing as HLS")
+        shot("30 stream details")
+        app.buttons["Done"].tap()
+
+        // By number, then back to the channel before, then the next one in the list.
+        showControls()
+        app.buttons["Go to channel number"].tap()
+        let number = app.alerts.textFields.firstMatch
+        XCTAssertTrue(number.waitForExistence(timeout: 10))
+        number.tap()
+        number.typeText("7")
+        app.alerts.buttons["Go"].tap()
+        waitForTitle("News 2")
+        sleep(5)
+        showControls()
+        app.buttons["Last channel"].tap()
+        waitForTitle("Entertainment 1")
+        sleep(2)
+        showControls()
+        app.buttons["Next channel"].tap()
+        waitForTitle("Kids 1")
+        shot("31 after zapping")
+        showControls()
+        app.buttons["playerClose"].tap()
+
+        // A favourite gets its own list.
+        XCTAssertTrue(app.buttons["channel-1001"].waitForExistence(timeout: 10))
+        app.buttons.matching(identifier: "favourite").element(boundBy: 0).tap()
+        back()
+        XCTAssertTrue(app.buttons["list-fav"].waitForExistence(timeout: 10), "Favourites did not appear")
+        XCTAssertTrue(app.buttons["list-recent"].exists, "Recently watched did not appear")
+        shot("32 favourites and recent")
+        back()
+
+        // An episode, the next one, and the way back to it.
+        app.buttons["tileSeries"].tap()
+        XCTAssertTrue(app.buttons["category-20"].waitForExistence(timeout: 15))
+        app.buttons["category-20"].tap()
+        let series = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'title-'")).firstMatch
+        XCTAssertTrue(series.waitForExistence(timeout: 15))
+        series.tap()
+        let episode = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'episode-'")).firstMatch
+        XCTAssertTrue(episode.waitForExistence(timeout: 15))
+        episode.tap()
+        expectPlaying("the first episode", after: 6)
+        XCTAssertTrue(app.staticTexts["playerSubtitle"].label.hasPrefix("S1 E1"), app.staticTexts["playerSubtitle"].label)
+        app.buttons["playerNext"].tap()
+        expectPlaying("the second episode", after: 8)
+        XCTAssertTrue(app.staticTexts["playerSubtitle"].label.hasPrefix("S1 E2"), app.staticTexts["playerSubtitle"].label)
+        app.buttons["playerOptions"].tap()
+        XCTAssertTrue(app.staticTexts["Sound track"].waitForExistence(timeout: 10), "the two sound tracks are not offered")
+        shot("33 tracks")
+        app.buttons["Done"].tap()
+        showControls()
+        app.buttons["playerClose"].tap()
+        XCTAssertTrue(app.buttons["continue"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["continue"].label.contains("S1 E2"), app.buttons["continue"].label)
+        shot("34 series continue")
+        back()
+        back()
+        back()
+
+        // Home carries on with that episode, not with the list of episodes.
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recent-2-'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "the series is not in Continue watching")
+        shot("35 home with series")
+        card.tap()
+        expectPlaying("the episode from Home", after: 5)
+        XCTAssertTrue(app.staticTexts["playerSubtitle"].label.hasPrefix("S1 E2"), app.staticTexts["playerSubtitle"].label)
+        app.buttons["playerClose"].tap()
+
+        // A recording of a programme that is over.
+        XCTAssertTrue(app.buttons["tileCatchup"].waitForExistence(timeout: 10))
+        app.buttons["tileCatchup"].tap()
+        XCTAssertTrue(app.buttons["channel-1001"].waitForExistence(timeout: 15))
+        app.buttons["channel-1001"].tap()
+        let replay = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'replay-'")).firstMatch
+        XCTAssertTrue(replay.waitForExistence(timeout: 15), "the guide offers no recording")
+        replay.tap()
+        expectPlaying("the recording", after: 8)
+        shot("36 catch-up playing")
+        app.buttons["playerClose"].tap()
+    }
+
+    func testLocksAndHiddenCategories() {
+        signInAndWait()
+        app.buttons["tileLive"].tap()
+        let sports = app.buttons["category-2"]
+        XCTAssertTrue(sports.waitForExistence(timeout: 15))
+
+        // Locking the first category sets the PIN.
+        sports.press(forDuration: 1.3)
+        app.buttons["Lock with the PIN"].tap()
+        let field = app.secureTextFields["pinField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("1234")
+        app.buttons["pinOK"].tap()
+        sleep(2)
+        app.buttons["browseMenu"].tap()
+        app.buttons["Lock now"].tap()
+        shot("40 locked category")
+        back()
+        let live = app.buttons["tileLive"]
+        expectation(for: NSPredicate(format: "label CONTAINS '50 channels'"), evaluatedWith: live)
+        waitForExpectations(timeout: 10)
+
+        // A wrong PIN keeps it shut; the right one opens it.
+        live.tap()
+        XCTAssertTrue(sports.waitForExistence(timeout: 15))
+        sports.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("0000")
+        app.buttons["pinOK"].tap()
+        XCTAssertTrue(app.staticTexts["Wrong PIN"].waitForExistence(timeout: 5))
+        shot("41 wrong pin")
+        field.tap()
+        field.typeText("1234")
+        app.buttons["pinOK"].tap()
+        XCTAssertTrue(app.buttons["channel-1002"].waitForExistence(timeout: 15), "the right PIN did not open the category")
+        back()
+
+        // Hiding a category takes it off the list.
+        XCTAssertTrue(app.buttons["category-3"].waitForExistence(timeout: 10))
+        app.buttons["browseMenu"].tap()
+        app.buttons["Hide categories…"].tap()
+        let toggle = app.switches["show-3"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        shot("42 hide categories")
+        app.buttons["Done"].tap()
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: app.buttons["category-3"])
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.buttons["category-4"].exists)
+        shot("43 category hidden")
+    }
 }

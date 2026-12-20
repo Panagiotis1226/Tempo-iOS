@@ -149,6 +149,7 @@ private struct PlayerView: View {
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.75))
                         .lineLimit(1)
+                        .accessibilityIdentifier("playerSubtitle")
                 }
             }
             Spacer(minLength: 8)
