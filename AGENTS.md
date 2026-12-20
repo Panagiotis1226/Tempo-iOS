@@ -133,6 +133,10 @@ conversation that led to the code.
   that gate when touching `open` or `stop`.
 - **A live stream that "ends" has dropped.** `PlayerModel` retries it, switching
   between MPEG-TS and HLS; do not treat it as finished.
+- **Every push goes through `Navigator`.** The stack is driven by one list of
+  `Route` values. A screen pushed with `navigationDestination(isPresented:)`
+  is not in that list, and the next value pushed after it bounces straight
+  back. Use `NavigationLink(value:)` or `nav.open(_:)`.
 - **Playback starts from a screen, not a sheet.** The player is a full-screen
   cover on the root view; presenting it while a sheet is up fails silently.
 - **The simulator build must stay ad-hoc signed.** The Keychain refuses unsigned

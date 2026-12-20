@@ -13,6 +13,17 @@ enum Route: Hashable {
     case settings
 }
 
+/// The screens stacked on top of Home. Every push goes through here: a stack that mixes this
+/// list with screens presented some other way loses its place.
+@MainActor
+final class Navigator: ObservableObject {
+    @Published var path: [Route] = []
+
+    func open(_ route: Route) {
+        path.append(route)
+    }
+}
+
 /// One list of channels, movies or series: a category, the favourites, and so on.
 struct ListSpec: Hashable {
     enum Source: Hashable {

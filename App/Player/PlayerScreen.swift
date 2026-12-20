@@ -47,7 +47,7 @@ private struct PlayerView: View {
                     .allowsHitTesting(false)
             }
             if let message = model.message { problem(message) }
-            if controls { controlLayer.transition(.opacity) }
+            if controls && !panel { controlLayer.transition(.opacity) }
             if let note = model.note { remark(note) }
             if panel {
                 ChannelPanel(model: model) { panel = false }

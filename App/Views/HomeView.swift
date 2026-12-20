@@ -11,7 +11,7 @@ struct HomeView: View {
     }
 
     @EnvironmentObject private var app: AppModel
-    @State private var path: [Route] = []
+    @StateObject private var nav = Navigator()
     @State private var counts = Counts()
     @State private var recents: [Repo.Recent] = []
     @State private var users = false
@@ -19,7 +19,7 @@ struct HomeView: View {
     @State private var opening = false
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: $nav.path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     status
@@ -70,6 +70,7 @@ struct HomeView: View {
                 }
             }
         }
+        .environmentObject(nav)
         .sheet(isPresented: $users) {
             UsersView()
                 .environmentObject(app)
@@ -277,7 +278,7 @@ struct HomeView: View {
                     return
                 }
             }
-            path.append(.series(series))
+            nav.open(.series(series))
         }
     }
 }

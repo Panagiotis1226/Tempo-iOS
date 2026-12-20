@@ -14,6 +14,7 @@ struct BrowseView: View {
     }
 
     @EnvironmentObject private var app: AppModel
+    @EnvironmentObject private var nav: Navigator
     let kind: Int
 
     @State private var shelf = Shelf()
@@ -21,7 +22,6 @@ struct BrowseView: View {
     @State private var query = ""
     @State private var editor = false
     @State private var pin: PinRequest?
-    @State private var opened: ListSpec?
 
     private var name: String { Kind.name(kind) }
     private var everything: String {
@@ -86,9 +86,6 @@ struct BrowseView: View {
                 .environmentObject(app)
         }
         .pinSheet($pin)
-        .navigationDestination(isPresented: Binding(get: { opened != nil }, set: { if !$0 { opened = nil } })) {
-            if let opened { ItemsView(spec: opened) }
-        }
         .task(id: app.revision) { await load() }
     }
 
@@ -145,9 +142,9 @@ struct BrowseView: View {
         let spec = ListSpec(kind: kind, source: .category(category.id), title: category.name)
         return Button {
             if locked && app.repo.hideLocked {
-                askPin { opened = spec }
+                askPin { nav.open(.list(spec)) }
             } else {
-                opened = spec
+                nav.open(.list(spec))
             }
         } label: {
             HStack {
@@ -250,6 +247,7 @@ struct ItemsList: View {
     private static let page = 300
 
     @EnvironmentObject private var app: AppModel
+    @EnvironmentObject private var nav: Navigator
     let spec: ListSpec
     let query: String
 
@@ -259,7 +257,6 @@ struct ItemsList: View {
     @State private var busy = false
     @State private var sort = Db.sortDefault
     @State private var starting = false
-    @State private var guide: Item?
 
     private var sortable: Bool { spec.source != .recent }
     private var words: String { query.trimmingCharacters(in: .whitespaces) }
@@ -299,9 +296,6 @@ struct ItemsList: View {
         }
         .overlay {
             if starting { ProgressView().controlSize(.large) }
-        }
-        .navigationDestination(isPresented: Binding(get: { guide != nil }, set: { if !$0 { guide = nil } })) {
-            if let guide { GuideView(channel: guide) }
         }
         .onAppear { sort = app.repo.sort(spec.kind) }
         .task(id: Reload(revision: app.revision, words: words, sort: sort)) {
@@ -381,7 +375,7 @@ struct ItemsList: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("channel-\(item.id)")
                     Button {
-                        guide = item
+                        nav.open(.guide(item))
                     } label: {
                         Image(systemName: item.archive > 0 ? "clock.arrow.circlepath" : "calendar")
                             .foregroundStyle(Theme.dim)
@@ -399,7 +393,7 @@ struct ItemsList: View {
                 .listRowSeparatorTint(Theme.stroke)
                 .contextMenu {
                     Button {
-                        guide = item
+                        nav.open(.guide(item))
                     } label: {
                         Label(item.archive > 0 ? "Guide and catch-up" : "Guide", systemImage: "calendar")
                     }
@@ -422,7 +416,7 @@ struct ItemsList: View {
     /// guide opens instead: that is where the recordings are.
     private func open(_ item: Item, at index: Int) {
         if spec.source == .catchup {
-            guide = item
+            nav.open(.guide(item))
             return
         }
         if complete {

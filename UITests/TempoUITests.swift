@@ -180,7 +180,8 @@ final class TempoUITests: XCTestCase {
         field.typeText("north")
         XCTAssertTrue(app.staticTexts["North of Midnight"].waitForExistence(timeout: 15))
         shot("18 search")
-        app.buttons["Cancel"].firstMatch.tap()
+        // The button that ends a search is "Close" from iOS 26 and "Cancel" before.
+        (app.buttons["Close"].exists ? app.buttons["Close"] : app.buttons["Cancel"]).firstMatch.tap()
         back()
 
         app.buttons["settings"].tap()

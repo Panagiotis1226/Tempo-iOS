@@ -43,7 +43,7 @@ struct ChannelPanel: View {
                     }
                 }
                 .frame(width: min(360, space.size.width * 0.86))
-                .background(Theme.panel.opacity(0.96).ignoresSafeArea())
+                .background(Theme.panel.ignoresSafeArea())
                 Color.black.opacity(0.35)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
