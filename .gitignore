@@ -1,0 +1,29 @@
+# The Xcode project is generated from project.yml
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+
+# Build output
+build/
+DerivedData/
+.build/
+.swiftpm/
+.spm/
+*.ipa
+*.dSYM
+*.xcresult
+*.xcarchive
+Package.resolved
+
+# Signing material never belongs in the repository
+*.p12
+*.mobileprovision
+*.cer
+*.certSigningRequest
+AuthKey_*.p8
+
+# Tools
+__pycache__/
+*.pyc
+.DS_Store
+*.log
