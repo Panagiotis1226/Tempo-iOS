@@ -51,22 +51,12 @@ networking. Exception lists per domain cannot work here because the domain is
 whatever your provider gave you. If you leave the scheme off an address,
 `http://` is assumed.
 
-## Installing
+## Trying it
 
 There is no App Store or TestFlight build; both need a paid Apple Developer
-account. Every run of CI on `main` produces an unsigned `Tempo-unsigned.ipa`:
+account. There are three ways to run the app, easiest first.
 
-1. Open the latest green run under **Actions → CI** and download the
-   `Tempo-unsigned-ipa` artifact (you need to be signed in to GitHub). Unzip it.
-2. Sign and install the `.ipa` with [Sideloadly](https://sideloadly.io) or
-   [AltStore](https://altstore.io) and your own Apple ID.
-
-With a free Apple ID the app has to be re-signed every 7 days; a paid developer
-account makes that a year.
-
-## Building
-
-You need a Mac with Xcode 16 or later.
+### In the simulator (a Mac with Xcode 16 or later, nothing else)
 
 ```bash
 brew install xcodegen
@@ -74,19 +64,63 @@ xcodegen generate
 open Tempo.xcodeproj
 ```
 
-Pick your team under Signing & Capabilities and run on a device or simulator.
+Choose an iPhone simulator at the top of the window and press Run. No Apple ID
+and no phone are needed, and http providers work there as they do on a phone.
 The first build downloads VLCKit, which is large.
 
-To try the app without a provider:
+### On your iPhone from Xcode (a free Apple ID)
+
+1. Plug the phone in. In Xcode, select the **Tempo** target, open
+   **Signing & Capabilities**, tick *Automatically manage signing* and pick
+   your Apple ID as the team (add it under Xcode → Settings → Accounts first).
+   If Xcode says the bundle identifier is not available, change it to anything
+   of your own, such as `com.yourname.tempo`.
+2. On the phone, turn on **Settings → Privacy & Security → Developer Mode**
+   (iOS 16 and later; the phone restarts).
+3. Choose the phone at the top of the Xcode window and press Run.
+4. The first time, iOS refuses to open the app until you trust yourself:
+   **Settings → General → VPN & Device Management →** your Apple ID **→ Trust**.
+
+The project file is generated, so the team has to be picked again after
+`xcodegen generate`.
+
+### On your iPhone without building (the `.ipa` from CI)
+
+1. Open the latest green run under **Actions → CI**, download the
+   `Tempo-unsigned-ipa` artifact (you need to be signed in to GitHub) and unzip
+   it to get `Tempo-unsigned.ipa`.
+2. Turn on Developer Mode on the phone as above.
+3. Install [Sideloadly](https://sideloadly.io) on a Mac or PC, plug the phone in,
+   drop the `.ipa` on its window, enter your Apple ID and press Start.
+   [AltStore](https://altstore.io) does the same job.
+4. Trust your Apple ID on the phone as above, then open Tempo.
+
+Either way on a phone, a free Apple ID signs the app for 7 days. After that it
+stops opening until it is installed again the same way; nothing in it is lost.
+A paid developer account makes that a year.
+
+### Without a provider
+
+`Tools/mock_panel.py` is a pretend provider with 60 channels, 40 movies and 12
+series. For the simulator:
 
 ```bash
 python3 Tools/mock_panel.py
 ```
 
-Then sign in with server `127.0.0.1:8080` (from the simulator), user `demo`,
-password `demo`.
+Sign in with server `127.0.0.1:8080`, user `demo`, password `demo`. For a phone
+on the same Wi-Fi as the Mac, let it answer other devices and use the Mac's
+address instead (System Settings → Wi-Fi → Details shows it):
 
-The library engine is a Swift package that also builds on Linux:
+```bash
+python3 Tools/mock_panel.py --host 0.0.0.0
+```
+
+iOS asks once whether Tempo may find devices on your local network; allow it.
+
+### The library engine
+
+It is a Swift package that also builds on Linux:
 
 ```bash
 swift test --package-path TempoCore
