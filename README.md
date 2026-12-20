@@ -1,1 +1,146 @@
-# Tempo-iOS
+# Tempo for iOS
+
+An IPTV player for iPhone and iPad. Sign in with the Xtream Codes details from
+your provider (server address, username, password) and watch live TV, movies and
+series. It is the iOS edition of [Tempo Player](https://github.com/Panagiotis1226/Tempo)
+for Android TV and Fire TV, with the same library engine and the same features.
+
+Tempo comes with no channels or content of its own.
+
+## What it does
+
+**Library**
+- Several users, each with its own lists, favourites, resume positions and locks.
+  Switch, add, edit (new address or password without losing anything) or remove.
+- Live TV, Movies and Series by category, with counts, favourites and recently
+  watched. Lists of tens of thousands of channels open at once.
+- Search inside a section or across everything.
+- Sort by provider order, A to Z, Z to A or newest first.
+- Refresh one section or all of them; automatic refresh of lists older than a
+  time you choose. A failed refresh keeps the list from before and says why.
+- Hide categories you never use. Lock categories behind a PIN.
+- Continue watching on the Home screen: movies part-way through, series at the
+  episode you were on, channels watched lately. Remove any of them.
+
+**Player**
+- Plays what providers actually send: MPEG-TS, HLS, MKV, MP4, AVI.
+- Changes channel with a swipe; channel list over the picture with every
+  category; go to a channel by number; back to the last channel.
+- Banner with the programme on now and the five that follow.
+- Falls back between MPEG-TS and HLS by itself, reconnects a channel that drops,
+  and reopens a stream whose picture froze under playing sound.
+- Sound track, subtitles, picture size (fit, stretch, zoom) and hardware or
+  software decoding while watching, plus stream details.
+- Movies and episodes resume where they were left. Next and previous episode
+  buttons; the next episode can start by itself.
+- Guide per channel, and catch-up for channels whose provider keeps recordings.
+- Can hand any stream to the VLC app instead.
+
+**Settings**
+- Stream format, buffer size, decoder, picture size, audio and subtitle language.
+- 12 or 24-hour clock and a guide time shift.
+- User-Agent sent to the provider.
+- Picture cache: clear it, or have it cleared after a number of days or past a size.
+
+## Plain http providers
+
+Most providers hand out `http://` addresses, and iOS blocks plain http unless an
+app says otherwise. Tempo sets `NSAllowsArbitraryLoads` in its `Info.plist`, so
+lists and pictures load from any address you type; streams go through VLC's own
+networking. Exception lists per domain cannot work here because the domain is
+whatever your provider gave you. If you leave the scheme off an address,
+`http://` is assumed.
+
+## Trying it
+
+There is no App Store or TestFlight build; both need a paid Apple Developer
+account. There are three ways to run the app, easiest first.
+
+### In the simulator (a Mac with Xcode 16 or later, nothing else)
+
+```bash
+brew install xcodegen
+xcodegen generate
+open Tempo.xcodeproj
+```
+
+Choose an iPhone simulator at the top of the window and press Run. No Apple ID
+and no phone are needed, and http providers work there as they do on a phone.
+The first build downloads VLCKit, which is large.
+
+### On your iPhone from Xcode (a free Apple ID)
+
+1. Plug the phone in. In Xcode, select the **Tempo** target, open
+   **Signing & Capabilities**, tick *Automatically manage signing* and pick
+   your Apple ID as the team (add it under Xcode → Settings → Accounts first).
+   If Xcode says the bundle identifier is not available, change it to anything
+   of your own, such as `com.yourname.tempo`.
+2. On the phone, turn on **Settings → Privacy & Security → Developer Mode**
+   (iOS 16 and later; the phone restarts).
+3. Choose the phone at the top of the Xcode window and press Run.
+4. The first time, iOS refuses to open the app until you trust yourself:
+   **Settings → General → VPN & Device Management →** your Apple ID **→ Trust**.
+
+The project file is generated, so the team has to be picked again after
+`xcodegen generate`.
+
+### On your iPhone without building (the `.ipa` from CI)
+
+1. Open the latest green run under **Actions → CI**, download the
+   `Tempo-unsigned-ipa` artifact (you need to be signed in to GitHub) and unzip
+   it to get `Tempo-unsigned.ipa`.
+2. Turn on Developer Mode on the phone as above.
+3. Install [Sideloadly](https://sideloadly.io) on a Mac or PC, plug the phone in,
+   drop the `.ipa` on its window, enter your Apple ID and press Start.
+   [AltStore](https://altstore.io) does the same job.
+4. Trust your Apple ID on the phone as above, then open Tempo.
+
+Either way on a phone, a free Apple ID signs the app for 7 days. After that it
+stops opening until it is installed again the same way; nothing in it is lost.
+A paid developer account makes that a year.
+
+### Without a provider
+
+`Tools/mock_panel.py` is a pretend provider with 60 channels, 40 movies and 12
+series. For the simulator:
+
+```bash
+python3 Tools/mock_panel.py
+```
+
+Sign in with server `127.0.0.1:8080`, user `demo`, password `demo`. For a phone
+on the same Wi-Fi as the Mac, let it answer other devices and use the Mac's
+address instead (System Settings → Wi-Fi → Details shows it):
+
+```bash
+python3 Tools/mock_panel.py --host 0.0.0.0
+```
+
+iOS asks once whether Tempo may find devices on your local network; allow it.
+
+### The library engine
+
+It is a Swift package that also builds on Linux:
+
+```bash
+swift test --package-path TempoCore
+```
+
+## Differences from the Android app
+
+- No in-app updater. iOS does not let an app install a new version of itself.
+- No Exit button. iOS apps are closed from the app switcher.
+- "Video player: another app" opens the VLC app, the one other player that takes
+  a stream address from another app.
+- Made for touch: swipe up or down to change channel, swipe right for the
+  channel list, touch and hold a category to lock or hide it.
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) first; it covers the structure, the conventions and
+what CI checks.
+
+## Licence
+
+GPL-3.0, see [LICENSE](LICENSE). Playback uses
+[VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL-2.1).
