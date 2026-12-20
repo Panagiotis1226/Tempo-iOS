@@ -75,6 +75,7 @@ final class PlayerEngine {
         if startMs > 0 { media.addOption(":start-time=\(Double(startMs) / 1000)") }
         awaitingOpen = true
         player.stop()
+        Self.outlive(player.media)
         player.media = media
         applyPicture()
         player.play()
@@ -90,7 +91,21 @@ final class PlayerEngine {
     func shutDown() {
         onState = nil
         player.stop()
+        Self.outlive(player.media)
         player.drawable = nil
+    }
+
+    /// Keeps a stream's media object for a while after the player has moved on from it.
+    ///
+    /// VLCKit passes events about a stream to the main queue with a bare pointer to its media.
+    /// Stopping is not immediate, so an event can still be on its way when the media is let
+    /// go of, and it then arrives at freed memory and the app is gone. HLS channels send such
+    /// events all the time. Half a minute is far longer than a stream takes to stop.
+    private static func outlive(_ media: VLCMedia?) {
+        guard let media else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
+            withExtendedLifetime(media) {}
+        }
     }
 
     // MARK: - Transport
