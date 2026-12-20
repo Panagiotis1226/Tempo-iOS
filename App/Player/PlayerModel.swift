@@ -11,7 +11,6 @@ final class PlayerModel: ObservableObject {
     /// Seconds a stream may take to start before it is treated as not answering.
     private static let startLimit: TimeInterval = 25
     /// Seconds a live channel may go without a single byte before it is opened again.
-    private static let quietLimit: TimeInterval = 15
 
     let engine = PlayerEngine()
     let app: AppModel
@@ -51,8 +50,7 @@ final class PlayerModel: ObservableObject {
     private var timer: Timer?
     private var ticks = 0
     private var openedAt = Date()
-    private var lastBytes: Int64 = -1
-    private var lastBytesAt = Date()
+    private var quiet = QuietWatch()
     private var subtitlesChosen = false
     private var startedAt = Date.distantPast
     private var pending: Task<Void, Never>?
@@ -150,8 +148,7 @@ final class PlayerModel: ObservableObject {
         loading = true
         settled = false
         openedAt = Date()
-        lastBytes = -1
-        lastBytesAt = Date()
+        quiet.reset()
         freeze.reset()
         let way = variants.indices.contains(variant) ? variants[variant] : nil
         playerLog.info("open \(e.key, privacy: .public) \(e.live ? self.format : "", privacy: .public) try \(self.retries)")
@@ -325,17 +322,16 @@ final class PlayerModel: ObservableObject {
     /// reported an error. Some servers accept the connection and then send nothing at all.
     private func checkStream(_ e: PlayEntry) {
         guard !settled else { return }
-        let bytes = engine.bytesRead
-        if bytes != lastBytes {
-            lastBytes = bytes
-            lastBytesAt = Date()
-        }
         if !playedOk {
             if Date().timeIntervalSince(openedAt) > Self.startLimit {
+                playerLog.info("never started \(e.key, privacy: .public)")
                 engine.stop()
                 dropped(e, error: true)
             }
-        } else if e.live && playing && Date().timeIntervalSince(lastBytesAt) > Self.quietLimit {
+        } else if !e.live || !playing {
+            quiet.reset()      // standing still is what a paused channel is meant to do
+        } else if quiet.check(bytes: engine.bytesRead, positionMs: engine.position) {
+            playerLog.info("went quiet \(e.key, privacy: .public)")
             engine.stop()
             dropped(e, error: true)
         }

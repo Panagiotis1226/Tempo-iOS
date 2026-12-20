@@ -113,3 +113,36 @@ final class FreezeWatchTests: XCTestCase {
         XCTAssertTrue(watch.check(positionMs: 8000, frames: 0))
     }
 }
+
+final class QuietWatchTests: XCTestCase {
+    func testAChannelThatSendsNothingAndStandsStillIsNoticed() {
+        let start = Date()
+        var watch = QuietWatch(limit: 15)
+        watch.reset(now: start)
+        XCTAssertFalse(watch.check(bytes: 4000, positionMs: 1000, now: start))
+        XCTAssertFalse(watch.check(bytes: 4000, positionMs: 1000, now: start.addingTimeInterval(14)))
+        XCTAssertTrue(watch.check(bytes: 4000, positionMs: 1000, now: start.addingTimeInterval(16)))
+    }
+
+    func testPlayingWhatWasFetchedAheadIsNotSilence() {
+        // An HLS channel in 20-second pieces: one arrives, then nothing until the next.
+        let start = Date()
+        var watch = QuietWatch(limit: 15)
+        watch.reset(now: start)
+        for second in 0..<60 {
+            let fetched = Int64(1 + second / 20) * 900_000
+            let lost = watch.check(bytes: fetched, positionMs: Int64(second) * 1000, now: start.addingTimeInterval(Double(second)))
+            XCTAssertFalse(lost, "called lost at \(second) s")
+        }
+    }
+
+    func testCountingStartsAgainAfterAReset() {
+        let start = Date()
+        var watch = QuietWatch(limit: 15)
+        XCTAssertFalse(watch.check(bytes: 10, positionMs: 500, now: start))
+        // Paused for a minute, then carried on: the minute does not count.
+        watch.reset(now: start.addingTimeInterval(60))
+        XCTAssertFalse(watch.check(bytes: 10, positionMs: 500, now: start.addingTimeInterval(61)))
+        XCTAssertTrue(watch.check(bytes: 10, positionMs: 500, now: start.addingTimeInterval(77)))
+    }
+}
