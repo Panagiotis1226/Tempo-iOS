@@ -56,6 +56,7 @@ final class PlayerEngine {
 
     private func stateChanged() {
         let state = State(rawValue: player.state.rawValue) ?? .idle
+        playerLog.info("vlc \(String(describing: state), privacy: .public)\(self.awaitingOpen && state != .opening ? " (left out)" : "", privacy: .public)")
         if awaitingOpen {
             guard state == .opening else { return }
             awaitingOpen = false

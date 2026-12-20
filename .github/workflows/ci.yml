@@ -51,7 +51,7 @@ jobs:
           # an address the system treats as local.
           echo "127.0.0.1 tv.tempo.test" | sudo tee -a /etc/hosts
           mkdir -p build
-          python3 Tools/mock_panel.py --port 8080 > build/panel.log 2>&1 &
+          python3 Tools/mock_panel.py --port 8080 --verbose > build/panel.log 2>&1 &
           sleep 1
           curl -fsS "http://tv.tempo.test:8080/player_api.php?username=demo&password=demo" | head -c 200
       - name: Pick a simulator
@@ -74,6 +74,10 @@ jobs:
         run: |
           echo "Testing on $SIMULATOR_NAME"
           xcrun simctl boot "$SIMULATOR" || true
+          xcrun simctl bootstatus "$SIMULATOR" -b
+          # What the player did and what VLC told it, next to the recordings.
+          xcrun simctl spawn "$SIMULATOR" log stream --level info --style compact \
+            --predicate 'subsystem == "app.tempo.player"' > build/app.log 2>&1 &
           set -o pipefail
           xcodebuild test \
             -project Tempo.xcodeproj -scheme Tempo \
@@ -125,6 +129,7 @@ jobs:
             build/results
             build/xcodebuild.log
             build/panel.log
+            build/app.log
           if-no-files-found: warn
 
   ipa:

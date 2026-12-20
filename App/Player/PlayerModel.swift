@@ -154,6 +154,7 @@ final class PlayerModel: ObservableObject {
         lastBytesAt = Date()
         freeze.reset()
         let way = variants.indices.contains(variant) ? variants[variant] : nil
+        playerLog.info("open \(e.key, privacy: .public) \(e.live ? self.format : "", privacy: .public) try \(self.retries)")
         let address = e.live ? XtreamApi.withLiveFormat(e.url, format) : (way?.url ?? e.url)
         var options = [
             ":network-caching=\(Choices.bufferMs(repo.buffer, live: e.live))",
@@ -200,6 +201,7 @@ final class PlayerModel: ObservableObject {
         retries = 0
         startedAt = Date()
         if !variants.isEmpty { repo.catchupForm = variant }
+        playerLog.info("started \(e.key, privacy: .public)")
         guard e.live else { return }
         repo.reportFormat(e.streamId, format: format, firstChoice: firstFormat)
         // Passing a channel on the way to another does not make it the "last channel"; staying on it does.
@@ -208,6 +210,7 @@ final class PlayerModel: ObservableObject {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             guard let self, !Task.isCancelled, let owner = self.repo.account?.id else { return }
             self.playlist.noteWatched(owner: owner)
+            playerLog.info("watched \(e.key, privacy: .public)")
         }
     }
 
@@ -216,6 +219,7 @@ final class PlayerModel: ObservableObject {
         guard !settled else { return }
         settled = true
         loading = false
+        playerLog.info("dropped \(e.key, privacy: .public) error \(error) played \(self.playedOk)")
         if e.live {
             retryLive()      // a live stream that "ends" has dropped
             return
@@ -438,6 +442,7 @@ final class PlayerModel: ObservableObject {
         guard index >= 0, index < playlist.size else { return }
         let target = playlist.entry(index)
         let same = target.live && target.streamId == entry?.streamId
+        playerLog.info("tune \(index) \(target.key, privacy: .public)\(same ? " (already on)" : "", privacy: .public)")
         saveProgress()
         playlist.index = index
         listRevision += 1
@@ -486,9 +491,11 @@ final class PlayerModel: ObservableObject {
     func lastChannel() {
         guard let e = entry, let owner = repo.account?.id else { return }
         guard let previous = playlist.previous(e.streamId, owner: owner) else {
+            playerLog.info("last channel: none before \(e.key, privacy: .public)")
             flash("No previous channel yet")
             return
         }
+        playerLog.info("last channel: \(previous.streamId) from \(e.key, privacy: .public)")
         watched?.cancel()
         if playedOk { playlist.noteWatched(owner: owner) }      // so the same button comes back here
         playlist.restore(previous)
