@@ -49,6 +49,33 @@ final class RepoTests: XCTestCase {
         XCTAssertEqual(db.stored(Kind.live), 50)
     }
 
+    func testSeveralFavouritesAreSetAndClearedTogether() async throws {
+        let b = Bench()
+        try await b.signIn()
+        await b.repo.sync()
+        let db = b.repo.db
+        db.setFav(Kind.live, 1003, true)
+
+        // One already there, three new, and the same id twice: each ends up there once.
+        db.setFavs(Kind.live, [1003, 1001, 1007, 1010, 1001], true)
+        XCTAssertEqual(db.favCount(Kind.live), 4)
+        XCTAssertEqual(Set(db.items(Kind.live, favOnly: true).map { $0.id }), [1001, 1003, 1007, 1010])
+        XCTAssertEqual(db.favCount(Kind.movie), 0, "another section is not touched")
+
+        // Taking some out leaves the rest; one that was never a favourite is no trouble.
+        db.setFavs(Kind.live, [1001, 1010, 1020], false)
+        XCTAssertEqual(db.items(Kind.live, favOnly: true).map { $0.id }.sorted(), [1003, 1007])
+        db.setFavs(Kind.live, [], true)
+        XCTAssertEqual(db.favCount(Kind.live), 2)
+
+        // A whole list at once.
+        db.setFavs(Kind.live, db.items(Kind.live).map { $0.id }, true)
+        XCTAssertEqual(db.favCount(Kind.live), 50)
+        db.setFavs(Kind.live, db.items(Kind.live, cat: "1").map { $0.id }, false)
+        XCTAssertEqual(db.favCount(Kind.live), 25)
+        XCTAssertTrue(db.items(Kind.live, favOnly: true).allSatisfy { $0.fav })
+    }
+
     func testSyncHandlesObjectShapedListsAndTextIds() async throws {
         let b = Bench(channels: 9, quirks: true)
         try await b.signIn()
@@ -443,6 +470,12 @@ final class RepoTests: XCTestCase {
         XCTAssertEqual(repo.cacheLimitMb, 0)
         XCTAssertTrue(repo.autoRefresh)
         XCTAssertTrue(repo.autoNext)
+        // Nothing is stored for a setting added later: it reads as its default, and a
+        // choice made since is there after the app is opened again.
+        XCTAssertNil(b.store.bool("live_preview"))
+        XCTAssertTrue(repo.livePreview)
+        repo.livePreview = false
+        XCTAssertFalse(b.reopened().livePreview)
         XCTAssertEqual(repo.clock().string(from: Date(timeIntervalSince1970: 0)).count >= 7, true)
 
         let day: Int64 = 24 * 60 * 60 * 1000

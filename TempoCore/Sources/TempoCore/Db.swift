@@ -473,6 +473,19 @@ public final class Db: @unchecked Sendable {
         }
     }
 
+    /// Many at once, in one transaction: a long selection is one write, and is all or nothing.
+    public func setFavs(_ kind: Int, _ ids: [Int], _ on: Bool) {
+        try? writer.transaction {
+            for id in ids {
+                if on {
+                    try writer.run("INSERT OR IGNORE INTO fav(kind, id) VALUES(?,?)", [.int(kind), .int(id)])
+                } else {
+                    try writer.run("DELETE FROM fav WHERE kind=? AND id=?", [.int(kind), .int(id)])
+                }
+            }
+        }
+    }
+
     /// Position and duration in milliseconds, or nil.
     public func progress(_ key: String) -> (pos: Int64, dur: Int64)? {
         reader.rows("SELECT pos, dur FROM progress WHERE key=?", [.text(key)]) { ($0.int64(0), $0.int64(1)) }.first

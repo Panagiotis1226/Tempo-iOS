@@ -493,6 +493,16 @@ public final class Repo: @unchecked Sendable {
         }
     }
 
+    /// True to play the channel tapped in a Live TV list in a small picture first. A setting
+    /// that was never stored reads as on, so data from before it existed needs no migration.
+    public var livePreview: Bool {
+        get { store.bool("live_preview") ?? true }
+        set {
+            store.setBool(newValue, "live_preview")
+            changed()
+        }
+    }
+
     /// True to hand every channel and title to another player app instead of the built-in one.
     public var externalPlayer: Bool {
         get { store.bool("external_player") ?? false }
