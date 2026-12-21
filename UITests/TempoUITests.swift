@@ -71,6 +71,15 @@ final class TempoUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
     }
 
+    /// With the preview on, the first tap shows a channel in the small picture and the
+    /// picture opens it in full.
+    private func openChannel(_ id: Int) {
+        app.buttons["channel-\(id)"].tap()
+        let picture = app.buttons["previewOpen"]
+        XCTAssertTrue(picture.waitForExistence(timeout: 10), "tapping channel \(id) did not preview it")
+        picture.tap()
+    }
+
     func testWrongPasswordIsExplained() {
         signIn(password: "nope")
         let error = app.staticTexts["loginError"]
@@ -94,6 +103,16 @@ final class TempoUITests: XCTestCase {
         XCTAssertTrue(channel.waitForExistence(timeout: 15))
         shot("04 channel list")
         channel.tap()
+
+        // The first tap plays the channel in a small picture; the picture opens it in full.
+        let picture = app.buttons["previewOpen"]
+        XCTAssertTrue(picture.waitForExistence(timeout: 10), "tapping a channel did not preview it")
+        XCTAssertEqual(app.staticTexts["previewName"].label, "News 1")
+        XCTAssertFalse(app.staticTexts["playerTitle"].exists, "the first tap opened the player")
+        sleep(10)
+        shot("04a channel preview")
+        XCTAssertFalse(app.staticTexts["previewProblem"].exists, "the preview did not play")
+        picture.tap()
 
         XCTAssertTrue(app.staticTexts["playerTitle"].waitForExistence(timeout: 20), "the player did not open")
         XCTAssertEqual(app.staticTexts["playerTitle"].label, "News 1")
@@ -122,6 +141,22 @@ final class TempoUITests: XCTestCase {
         showControls()
         app.buttons["playerClose"].tap()
         XCTAssertTrue(channel.waitForExistence(timeout: 10), "closing the player did not come back to the list")
+        XCTAssertFalse(picture.exists, "the preview was still open after the player")
+
+        // Several channels become favourites in one go.
+        app.buttons["select"].tap()
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'channel-'"))
+        for n in 0..<3 { rows.element(boundBy: n).tap() }
+        XCTAssertEqual(app.staticTexts["pickedCount"].label, "3 selected")
+        XCTAssertFalse(app.staticTexts["playerTitle"].exists, "a tap opened a channel while selecting")
+        shot("09a selecting channels")
+        app.buttons["addPicked"].tap()
+        XCTAssertTrue(app.buttons["select"].waitForExistence(timeout: 10), "selecting did not end")
+        let starred = app.buttons.matching(NSPredicate(format: "identifier == 'favourite' AND label == 'Remove from favourites'"))
+        let limit = Date().addingTimeInterval(10)
+        while starred.count != 3 && Date() < limit { usleep(300_000) }
+        XCTAssertEqual(starred.count, 3, "the selected channels were not made favourites")
+        shot("09b favourites added")
 
         // The guide of the channel with catch-up.
         app.buttons["guide-1001"].tap()
@@ -139,6 +174,13 @@ final class TempoUITests: XCTestCase {
         let movie = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'title-'")).firstMatch
         XCTAssertTrue(movie.waitForExistence(timeout: 15))
         shot("11 movie grid")
+        // Posters can be ticked too; Done leaves them as they were.
+        app.buttons["select"].tap()
+        movie.tap()
+        XCTAssertEqual(app.staticTexts["pickedCount"].label, "1 selected")
+        shot("11a selecting posters")
+        app.buttons["selectDone"].tap()
+        XCTAssertFalse(app.staticTexts["pickedCount"].exists)
         movie.tap()
         XCTAssertTrue(app.buttons["play"].waitForExistence(timeout: 15))
         sleep(2)
@@ -217,15 +259,41 @@ final class TempoUITests: XCTestCase {
         back()
 
         app.buttons["settings"].tap()
+        // Settings is a short list of sections, each a page of its own.
+        XCTAssertTrue(app.buttons["settings-library"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["settings-about"].isHittable, "the sections do not fit on one screen")
+        shot("19 settings")
+        app.buttons["settings-library"].tap()
         XCTAssertTrue(app.buttons["refreshAll"].waitForExistence(timeout: 10))
-        shot("19 settings library")
-        app.swipeUp()
-        shot("20 settings playback")
-        app.swipeUp()
-        shot("21 settings guide and parental")
-        app.swipeUp()
-        app.swipeUp()
-        shot("22 settings storage and account")
+        shot("20 settings library")
+        back()
+        app.buttons["settings-parental"].tap()
+        XCTAssertTrue(app.buttons["setPin"].waitForExistence(timeout: 10))
+        shot("21 settings parental")
+        back()
+        app.buttons["settings-account"].tap()
+        XCTAssertTrue(app.buttons["removeThisUser"].waitForExistence(timeout: 10))
+        shot("22 settings account")
+        back()
+        app.buttons["settings-playback"].tap()
+        let previews = app.switches["livePreview"]
+        XCTAssertTrue(previews.waitForExistence(timeout: 10))
+        shot("22a settings playback")
+        // With the preview switched off a channel opens at the first tap, as it used to.
+        previews.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        back()
+        back()
+        app.buttons["tileLive"].tap()
+        XCTAssertTrue(app.buttons["list-all"].waitForExistence(timeout: 15))
+        app.buttons["list-all"].tap()
+        XCTAssertTrue(app.buttons["channel-1001"].waitForExistence(timeout: 15))
+        app.buttons["channel-1001"].tap()
+        XCTAssertTrue(app.staticTexts["playerTitle"].waitForExistence(timeout: 20), "one tap did not open the channel with the preview off")
+        XCTAssertFalse(app.buttons["previewOpen"].exists)
+        showControls()
+        app.buttons["playerClose"].tap()
+        XCTAssertTrue(app.buttons["channel-1001"].waitForExistence(timeout: 10))
+        back()
         back()
 
         app.buttons["users"].tap()
@@ -274,7 +342,7 @@ final class TempoUITests: XCTestCase {
         XCTAssertTrue(app.buttons["list-all"].waitForExistence(timeout: 15))
         app.buttons["list-all"].tap()
         XCTAssertTrue(app.buttons["channel-1003"].waitForExistence(timeout: 15))
-        app.buttons["channel-1003"].tap()
+        openChannel(1003)
         expectPlaying("the HLS-only channel", after: 14)
         XCTAssertEqual(app.staticTexts["playerTitle"].label, "Entertainment 1")
         app.buttons["playerOptions"].tap()

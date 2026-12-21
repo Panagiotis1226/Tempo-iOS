@@ -259,47 +259,73 @@ struct ItemsList: View {
     @State private var busy = false
     @State private var sort = Db.sortDefault
     @State private var starting = false
+    @State private var handingOver = false
+    // Selecting several: a tap ticks instead of opening, and the ticked ones change together.
+    @State private var selecting = false
+    @State private var picked: Set<Int> = []
+    @StateObject private var preview = PreviewModel()
+    @Environment(\.scenePhase) private var phase
 
     private var sortable: Bool { spec.source != .recent }
     private var words: String { query.trimmingCharacters(in: .whitespaces) }
+    /// In Catch-up a tap opens the guide, so there is nothing to preview there.
+    private var previews: Bool { spec.kind == Kind.live && spec.source != .catchup && app.repo.livePreview }
 
     var body: some View {
         Group {
-            if loaded && items.isEmpty {
-                ScrollView {
-                    EmptyNote(
-                        symbol: words.isEmpty ? "tray" : "magnifyingglass",
-                        title: words.isEmpty ? "Nothing here" : "Nothing found",
-                        text: words.isEmpty ? "" : "No name in this list has \"\(words)\" in it."
-                    )
-                }
-            } else if spec.kind == Kind.live {
-                channelList
+            if spec.kind == Kind.live {
+                channels
+            } else if loaded && items.isEmpty {
+                nothing
             } else {
                 posterGrid
             }
         }
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                if sortable {
-                    Menu {
-                        Picker("Sort", selection: Binding(get: { sort }, set: { setSort($0) })) {
-                            ForEach(Choices.sortNames.indices, id: \.self) { i in
-                                Text(Choices.sortNames[i]).tag(i)
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                if selecting {
+                    Button("Done") { endSelecting() }
+                        .accessibilityIdentifier("selectDone")
+                } else {
+                    if sortable {
+                        Menu {
+                            Picker("Sort", selection: Binding(get: { sort }, set: { setSort($0) })) {
+                                ForEach(Choices.sortNames.indices, id: \.self) { i in
+                                    Text(Choices.sortNames[i]).tag(i)
+                                }
                             }
+                        } label: {
+                            Image(systemName: "arrow.up.arrow.down")
                         }
-                    } label: {
-                        Image(systemName: "arrow.up.arrow.down")
+                        .accessibilityLabel("Sort")
+                        .accessibilityIdentifier("sort")
                     }
-                    .accessibilityLabel("Sort")
-                    .accessibilityIdentifier("sort")
+                    Button {
+                        startSelecting()
+                    } label: {
+                        Image(systemName: "checkmark.circle")
+                    }
+                    .accessibilityLabel("Select several")
+                    .accessibilityIdentifier("select")
                 }
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if selecting { selectionBar }
+        }
         .overlay {
-            if starting { ProgressView().controlSize(.large) }
+            if starting || handingOver { ProgressView().controlSize(.large) }
         }
         .onAppear { sort = app.repo.sort(spec.kind) }
+        // The preview is a stream: it must not outlast the list, play unseen behind another
+        // screen, or still be open when the full-screen player asks for one of its own.
+        .onDisappear { preview.close() }
+        .onChange(of: phase) { now in
+            if now != .active { preview.close() }
+        }
+        .onChange(of: app.player?.id) { now in
+            if now != nil { preview.close() }
+        }
         .task(id: Reload(revision: app.revision, words: words, sort: sort)) {
             // Wait for a pause in the typing before searching a long list.
             if !words.isEmpty { try? await Task.sleep(nanoseconds: 250_000_000) }
@@ -363,46 +389,99 @@ struct ItemsList: View {
         }
     }
 
+    private var nothing: some View {
+        ScrollView {
+            EmptyNote(
+                symbol: words.isEmpty ? "tray" : "magnifyingglass",
+                title: words.isEmpty ? "Nothing here" : "Nothing found",
+                text: words.isEmpty ? "" : "No name in this list has \"\(words)\" in it."
+            )
+        }
+    }
+
     // MARK: - Channels
+
+    /// The list, with the preview beside it where the screen is wide and above it, once a
+    /// channel has been tapped, where it is not.
+    @ViewBuilder private var channels: some View {
+        if previews {
+            GeometryReader { geo in
+                if geo.size.width > geo.size.height || geo.size.width >= 700 {
+                    HStack(alignment: .top, spacing: 0) {
+                        channelRows
+                        PreviewPane(preview: preview, open: watchPreviewed)
+                            .frame(width: min(360, geo.size.width * 0.45))
+                            .padding(.horizontal, 12)
+                            .padding(.top, 8)
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        if preview.channel != nil {
+                            PreviewPane(preview: preview, open: watchPreviewed)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                        }
+                        channelRows
+                    }
+                }
+            }
+        } else {
+            channelRows
+        }
+    }
+
+    @ViewBuilder private var channelRows: some View {
+        if loaded && items.isEmpty {
+            nothing
+        } else {
+            channelList
+        }
+    }
 
     private var channelList: some View {
         List {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                HStack(spacing: 2) {
-                    Button {
-                        open(item, at: index)
-                    } label: {
-                        ChannelLine(number: item.num, name: item.name, icon: item.icon)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("channel-\(item.id)")
-                    Button {
-                        nav.open(.guide(item))
-                    } label: {
-                        Image(systemName: item.archive > 0 ? "clock.arrow.circlepath" : "calendar")
-                            .foregroundStyle(Theme.dim)
-                            .frame(width: 36, height: 36)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(item.archive > 0 ? "Guide and catch-up" : "Guide")
-                    .accessibilityIdentifier("guide-\(item.id)")
-                    FavouriteButton(item: item)
+                Group {
+                    if selecting {
+                        Button {
+                            toggle(item)
+                        } label: {
+                            HStack(spacing: 10) {
+                                tick(item)
+                                ChannelLine(number: item.num, name: item.name, icon: item.icon)
+                                if item.fav {
+                                    Image(systemName: "star.fill")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.gold)
+                                }
+                            }
+                        }
                         .buttonStyle(.plain)
-                        .frame(width: 36, height: 36)
-                        .id("\(item.id)-\(item.fav)")
+                        .accessibilityIdentifier("channel-\(item.id)")
+                        .accessibilityValue(picked.contains(item.id) ? "Selected" : "Not selected")
+                    } else {
+                        channelRow(item, at: index)
+                    }
                 }
                 .listRowBackground(Theme.background)
                 .listRowSeparatorTint(Theme.stroke)
                 .contextMenu {
-                    Button {
-                        nav.open(.guide(item))
-                    } label: {
-                        Label(item.archive > 0 ? "Guide and catch-up" : "Guide", systemImage: "calendar")
-                    }
-                    Button {
-                        app.toggleFavourite(item)
-                    } label: {
-                        Label(item.fav ? "Remove from favourites" : "Add to favourites", systemImage: item.fav ? "star.slash" : "star")
+                    if !selecting {
+                        Button {
+                            nav.open(.guide(item))
+                        } label: {
+                            Label(item.archive > 0 ? "Guide and catch-up" : "Guide", systemImage: "calendar")
+                        }
+                        Button {
+                            app.toggleFavourite(item)
+                        } label: {
+                            Label(item.fav ? "Remove from favourites" : "Add to favourites", systemImage: item.fav ? "star.slash" : "star")
+                        }
+                        Button {
+                            startSelecting(with: item)
+                        } label: {
+                            Label("Select several", systemImage: "checkmark.circle")
+                        }
                     }
                 }
                 .onAppear {
@@ -412,6 +491,70 @@ struct ItemsList: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+    }
+
+    private func channelRow(_ item: Item, at index: Int) -> some View {
+        HStack(spacing: 2) {
+            Button {
+                tapped(item, at: index)
+            } label: {
+                ChannelLine(number: item.num, name: item.name, icon: item.icon, on: preview.channel?.id == item.id)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("channel-\(item.id)")
+            Button {
+                nav.open(.guide(item))
+            } label: {
+                Image(systemName: item.archive > 0 ? "clock.arrow.circlepath" : "calendar")
+                    .foregroundStyle(Theme.dim)
+                    .frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(item.archive > 0 ? "Guide and catch-up" : "Guide")
+            .accessibilityIdentifier("guide-\(item.id)")
+            FavouriteButton(item: item)
+                .buttonStyle(.plain)
+                .frame(width: 36, height: 36)
+                .id("\(item.id)-\(item.fav)")
+        }
+    }
+
+    /// With the preview on, the first tap shows a channel in the small picture and a tap on
+    /// the channel already there opens it in full.
+    private func tapped(_ item: Item, at index: Int) {
+        guard !handingOver else { return }
+        if previews && preview.channel?.id != item.id {
+            preview.show(item, repo: app.repo)
+        } else {
+            watch(item, at: index)
+        }
+    }
+
+    private func watchPreviewed() {
+        guard !handingOver, let item = preview.channel else { return }
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else {
+            // A search typed since has taken it off the list: it plays on its own.
+            preview.close()
+            app.playChannels([item], at: 0, label: item.name, tag: "")
+            return
+        }
+        watch(item, at: index)
+    }
+
+    private func watch(_ item: Item, at index: Int) {
+        guard preview.channel != nil else {
+            open(item, at: index)
+            return
+        }
+        preview.close()
+        handingOver = true
+        Task {
+            // The preview's connection takes a moment to close, and a provider that allows
+            // one stream refuses the player's if it arrives first.
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            handingOver = false
+            open(item, at: index)
+        }
     }
 
     /// A channel plays, with the list it was picked from to change channel in. In Catch-up the
@@ -445,24 +588,140 @@ struct ItemsList: View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)], spacing: 16) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    NavigationLink(value: item.kind == Kind.movie ? Route.movie(item) : Route.series(item)) {
-                        PosterTile(item: item)
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button {
-                            app.toggleFavourite(item)
-                        } label: {
-                            Label(item.fav ? "Remove from favourites" : "Add to favourites", systemImage: item.fav ? "star.slash" : "star")
+                    Group {
+                        if selecting {
+                            Button {
+                                toggle(item)
+                            } label: {
+                                PosterTile(item: item)
+                                    .overlay(alignment: .topLeading) {
+                                        tick(item)
+                                            .padding(3)
+                                            .background(.black.opacity(0.6), in: Circle())
+                                            .padding(4)
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("title-\(item.id)")
+                            .accessibilityValue(picked.contains(item.id) ? "Selected" : "Not selected")
+                        } else {
+                            NavigationLink(value: item.kind == Kind.movie ? Route.movie(item) : Route.series(item)) {
+                                PosterTile(item: item)
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button {
+                                    app.toggleFavourite(item)
+                                } label: {
+                                    Label(item.fav ? "Remove from favourites" : "Add to favourites", systemImage: item.fav ? "star.slash" : "star")
+                                }
+                                Button {
+                                    startSelecting(with: item)
+                                } label: {
+                                    Label("Select several", systemImage: "checkmark.circle")
+                                }
+                            }
+                            .accessibilityIdentifier("title-\(item.id)")
                         }
                     }
                     .onAppear {
                         if index >= items.count - 30 { more() }
                     }
-                    .accessibilityIdentifier("title-\(item.id)")
                 }
             }
             .padding(16)
+        }
+    }
+
+    // MARK: - Selecting several
+
+    private func startSelecting(with item: Item? = nil) {
+        picked = []
+        if let item { picked.insert(item.id) }
+        selecting = true
+    }
+
+    private func endSelecting() {
+        selecting = false
+        picked = []
+    }
+
+    private func toggle(_ item: Item) {
+        if picked.contains(item.id) {
+            picked.remove(item.id)
+        } else {
+            picked.insert(item.id)
+        }
+    }
+
+    private func tick(_ item: Item) -> some View {
+        let on = picked.contains(item.id)
+        return Image(systemName: on ? "checkmark.circle.fill" : "circle")
+            .font(.title3)
+            .foregroundStyle(on ? Theme.accent : Theme.faint)
+    }
+
+    /// What is ticked, and what to do with it. A search does not untick anything, so several
+    /// searches can feed one selection; the count says how many there are in all.
+    private var selectionBar: some View {
+        HStack(spacing: 16) {
+            Text("\(picked.count) selected")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+                .accessibilityIdentifier("pickedCount")
+            Spacer(minLength: 4)
+            Button("All") { pickAll() }
+                .accessibilityLabel("Select all in this list")
+                .accessibilityIdentifier("selectAll")
+            Button {
+                setPicked(true)
+            } label: {
+                Label("Add", systemImage: "star.fill")
+            }
+            .disabled(picked.isEmpty)
+            .accessibilityLabel("Add to favourites")
+            .accessibilityIdentifier("addPicked")
+            Button {
+                setPicked(false)
+            } label: {
+                Label("Remove", systemImage: "star.slash")
+            }
+            .disabled(picked.isEmpty)
+            .accessibilityLabel("Remove from favourites")
+            .accessibilityIdentifier("removePicked")
+        }
+        .labelStyle(.titleAndIcon)
+        .font(.subheadline)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Theme.cardHigh)
+        .overlay(alignment: .top) {
+            Theme.stroke.frame(height: 1)
+        }
+    }
+
+    /// Ticks the whole list, including the part of a long one not scrolled to yet.
+    private func pickAll() {
+        if complete {
+            picked.formUnion(items.map { $0.id })
+            return
+        }
+        Task {
+            let all = await fetch(limit: -1, offset: 0)
+            if selecting { picked.formUnion(all.map { $0.id }) }
+        }
+    }
+
+    private func setPicked(_ on: Bool) {
+        let ids = Array(picked)
+        guard !ids.isEmpty else { return }
+        let db = app.repo.db
+        let kind = spec.kind
+        Task {
+            await Task.detached { db.setFavs(kind, ids, on) }.value
+            endSelecting()
+            app.touch()
+            app.show(on ? "\(ids.count) added to favourites" : "\(ids.count) removed from favourites")
         }
     }
 }

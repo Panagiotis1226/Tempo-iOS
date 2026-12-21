@@ -1,7 +1,89 @@
 import SwiftUI
 import TempoCore
 
+/// The parts Settings is divided into. Each is a short page of its own, so nothing has to
+/// be found by scrolling through everything else.
+enum SettingsSection: String, CaseIterable, Hashable {
+    case library, playback, guide, connection, parental, storage, account, about
+
+    var title: String {
+        switch self {
+        case .library: return "Library"
+        case .playback: return "Playback"
+        case .guide: return "Guide"
+        case .connection: return "Connection"
+        case .parental: return "Parental control"
+        case .storage: return "Storage"
+        case .account: return "Account"
+        case .about: return "About"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .library: return "folder"
+        case .playback: return "play.circle"
+        case .guide: return "clock"
+        case .connection: return "link"
+        case .parental: return "lock"
+        case .storage: return "internaldrive"
+        case .account: return "person.crop.circle"
+        case .about: return "info.circle"
+        }
+    }
+
+    var about: String {
+        switch self {
+        case .library: return "Refreshing your lists, and which categories are shown"
+        case .playback: return "How channels and titles are played"
+        case .guide: return "How programme times are shown"
+        case .connection: return "How the app presents itself to your provider"
+        case .parental: return "A PIN for the categories you lock"
+        case .storage: return "Pictures the app keeps to save time"
+        case .account: return "Your subscription and this user's sign-in details"
+        case .about: return "Version"
+        }
+    }
+}
+
+/// The list of sections.
 struct SettingsView: View {
+    @EnvironmentObject private var app: AppModel
+
+    var body: some View {
+        List {
+            ForEach(SettingsSection.allCases.filter { $0 != .account || app.account != nil }, id: \.self) { section in
+                NavigationLink(value: Route.settingsSection(section)) {
+                    HStack(spacing: 14) {
+                        Image(systemName: section.symbol)
+                            .font(.title3)
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 30)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(section.title)
+                                .foregroundStyle(Theme.text)
+                            Text(section.about)
+                                .font(.caption)
+                                .foregroundStyle(Theme.dim)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .listRowBackground(Theme.card)
+                .accessibilityIdentifier("settings-\(section.rawValue)")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .screenBackground()
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// One section's settings.
+struct SettingsPage: View {
+    let section: SettingsSection
+
     @EnvironmentObject private var app: AppModel
     @State private var cacheBytes: Int64 = 0
     @State private var pin: PinRequest?
@@ -22,18 +104,20 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            library
-            playback
-            guide
-            connection
-            parental
-            storage
-            account
-            about
+            switch section {
+            case .library: library
+            case .playback: playback
+            case .guide: guide
+            case .connection: connection
+            case .parental: parental
+            case .storage: storage
+            case .account: account
+            case .about: about
+            }
         }
         .scrollContentBackground(.hidden)
         .screenBackground()
-        .navigationTitle("Settings")
+        .navigationTitle(section.title)
         .navigationBarTitleDisplayMode(.inline)
         .pinSheet($pin)
         .task(id: app.revision) {
@@ -130,8 +214,6 @@ struct SettingsView: View {
                 value("Hidden categories", hidden == 0 ? "None" : "\(hidden)", tappable: false)
             }
             .accessibilityIdentifier("hiddenCategories")
-        } header: {
-            Text("Library")
         } footer: {
             Text("Refresh everything downloads all three lists one after the other: Live TV, then Movies, then Series. Big movie and series lists can take a few minutes.")
         }
@@ -139,12 +221,14 @@ struct SettingsView: View {
 
     // MARK: - Playback
 
-    private var playback: some View {
+    @ViewBuilder private var playback: some View {
         Section {
             Picker("Live stream format", selection: setting(repo.liveFormat) { repo.liveFormat = $0 }) {
                 Text("MPEG-TS").tag("ts")
                 Text("HLS").tag("m3u8")
             }
+            Toggle("Channel preview", isOn: setting(repo.livePreview) { repo.livePreview = $0 })
+                .accessibilityIdentifier("livePreview")
             Picker("Buffer", selection: setting(repo.buffer) { repo.buffer = $0 }) {
                 Text("Small  ·  fastest channel change").tag(Repo.bufferSmall)
                 Text("Normal").tag(Repo.bufferNormal)
@@ -154,6 +238,10 @@ struct SettingsView: View {
                 Text("Hardware").tag(false)
                 Text("Software").tag(true)
             }
+        } footer: {
+            Text("MPEG-TS changes channel fastest and suits most providers; if a channel will not start in one format the player tries the other by itself. With Channel preview on, tapping a channel in a Live TV list plays it in a small picture first; tap the picture, or the channel again, to watch it full screen. Only one stream is ever open. Choose the Software decoder only if the picture is black, green or broken up while the sound plays.")
+        }
+        Section {
             Picker("Picture size", selection: setting(repo.picture) { repo.picture = $0 }) {
                 ForEach([Repo.pictureFit, Repo.pictureStretch, Repo.pictureZoom], id: \.self) { Text(Choices.picture($0)).tag($0) }
             }
@@ -170,10 +258,8 @@ struct SettingsView: View {
                 Text("VLC app").tag(true)
             }
             Toggle("Play the next episode", isOn: setting(repo.autoNext) { repo.autoNext = $0 })
-        } header: {
-            Text("Playback")
         } footer: {
-            Text("MPEG-TS changes channel fastest and suits most providers; if a channel will not start in one format the player tries the other by itself. Choose the Software decoder only if the picture is black, green or broken up while the sound plays. Sound track, subtitles and picture size can also be changed while watching.")
+            Text("Sound track, subtitles and picture size can also be changed while watching.")
         }
     }
 
@@ -188,8 +274,6 @@ struct SettingsView: View {
             Picker("Guide time shift", selection: setting(repo.epgShift) { repo.epgShift = $0 }) {
                 ForEach(Array(-12...12), id: \.self) { Text(($0 >= 0 ? "+" : "") + "\($0) h").tag($0) }
             }
-        } header: {
-            Text("Guide")
         } footer: {
             Text("If every programme in the guide is early or late by the same number of hours, correct it with the time shift.")
         }
@@ -213,8 +297,6 @@ struct SettingsView: View {
                 Text(Choices.userAgent(repo.userAgent) == "Custom" ? "Custom  ·  \(repo.userAgent)" : "Custom…").tag("custom")
             }
             .accessibilityIdentifier("userAgent")
-        } header: {
-            Text("Connection")
         } footer: {
             Text("The player name this app gives your provider's server, for lists and for streams. Leave it on Standard unless your provider asks for a particular player or refuses to answer.")
         }
@@ -278,8 +360,6 @@ struct SettingsView: View {
                     }
                 }
             }
-        } header: {
-            Text("Parental control")
         } footer: {
             Text("Touch and hold a category in Live TV, Movies or Series to lock it. Locked categories stay out of lists and search until the PIN is entered.")
         }
@@ -301,8 +381,6 @@ struct SettingsView: View {
             Picker("Clear cache when it passes", selection: setting(repo.cacheLimitMb) { repo.cacheLimitMb = $0 }) {
                 ForEach(Choices.cacheMb, id: \.mb) { Text($0.label).tag($0.mb) }
             }
-        } header: {
-            Text("Storage")
         } footer: {
             Text("The cache holds channel logos and posters. It is checked when the app is opened.")
         }
@@ -310,7 +388,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var account: some View {
         if let a = app.account {
-            Section("Account") {
+            Section {
                 value("Subscription", a.status.isEmpty ? "Unknown" : a.status, tappable: false)
                 value("User", a.username, tappable: false)
                 value("Server", a.server, tappable: false)
@@ -337,8 +415,6 @@ struct SettingsView: View {
         Section {
             let info = Bundle.main.infoDictionary
             value("Version", "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))", tappable: false)
-        } header: {
-            Text("About")
         } footer: {
             Text("Tempo plays the lists your provider gives you. It comes with no channels of its own.")
         }

@@ -80,7 +80,8 @@ TempoCore/         Swift package, Foundation and SQLite only. Everything that
 App/               the SwiftUI app
   AppModel         shared state; republishes Repo changes to the screens
   Player/          PlayerEngine wraps VLCKit; PlayerModel decides what to
-                   open, retry and resume; PlayerScreen draws
+                   open, retry and resume; PlayerScreen draws; ChannelPreview
+                   is the small picture in a Live TV list
   Views/           one file per screen
 UITests/           drives the app against the mock panel on a simulator
 Tools/             mock_panel.py and the two clips it serves

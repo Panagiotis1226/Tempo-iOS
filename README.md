@@ -3,7 +3,9 @@
 An IPTV player for iPhone and iPad. Sign in with the Xtream Codes details from
 your provider (server address, username, password) and watch live TV, movies and
 series. It is the iOS edition of [Tempo Player](https://github.com/Panagiotis1226/Tempo)
-for Android TV and Fire TV, with the same library engine and the same features.
+for Android TV and Fire TV, with the same library engine and nearly the same
+features. Multi-screen is on Android only so far, and the app cannot update
+itself: iOS does not allow that outside the App Store.
 
 Tempo comes with no channels or content of its own.
 
@@ -19,10 +21,16 @@ Tempo comes with no channels or content of its own.
 - Refresh one section or all of them; automatic refresh of lists older than a
   time you choose. A failed refresh keeps the list from before and says why.
 - Hide categories you never use. Lock categories behind a PIN.
+- Select several channels or titles (the tick button at the top of a list, or
+  touch and hold one) and add them to favourites, or remove them, in one go.
 - Continue watching on the Home screen: movies part-way through, series at the
   episode you were on, channels watched lately. Remove any of them.
 
 **Player**
+- Channel preview: tapping a channel in a Live TV list plays it in a small
+  picture, above the list on a phone held upright and beside it on an iPad or a
+  phone on its side. Tap the picture, or the channel again, for full screen. Only
+  one stream is ever open, and Settings can turn the preview off.
 - Plays what providers actually send: MPEG-TS, HLS, MKV, MP4, AVI.
 - Changes channel with a swipe; channel list over the picture with every
   category; go to a channel by number; back to the last channel.
@@ -37,6 +45,8 @@ Tempo comes with no channels or content of its own.
 - Can hand any stream to the VLC app instead.
 
 **Settings**
+- In short sections (Library, Playback, Guide, Connection, Parental control,
+  Storage, Account, About), each a page of its own.
 - Stream format, buffer size, decoder, picture size, audio and subtitle language.
 - 12 or 24-hour clock and a guide time shift.
 - User-Agent sent to the provider.

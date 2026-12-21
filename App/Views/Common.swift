@@ -11,6 +11,7 @@ enum Route: Hashable {
     case guide(Item)
     case search
     case settings
+    case settingsSection(SettingsSection)
 }
 
 /// The screens stacked on top of Home. Every push goes through here: a stack that mixes this
@@ -60,6 +61,7 @@ extension View {
             case .guide(let item): GuideView(channel: item)
             case .search: SearchView()
             case .settings: SettingsView()
+            case .settingsSection(let section): SettingsPage(section: section)
             }
         }
     }

@@ -485,7 +485,7 @@ private struct PlayerOptions: View {
 }
 
 /// Hosts the engine's view and tells it when the screen turns.
-private struct VideoSurface: UIViewRepresentable {
+struct VideoSurface: UIViewRepresentable {
     let engine: PlayerEngine
 
     func makeUIView(context: Context) -> Host {
