@@ -63,6 +63,15 @@ final class MacDelegate: NSObject, NSApplicationDelegate {
         NSWindow.allowsAutomaticWindowTabbing = false
     }
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // For reading in Console when the app is up and its window is not.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            let windows = NSApp.windows.map { "\(type(of: $0)) visible=\($0.isVisible) \(Int($0.frame.width))x\(Int($0.frame.height))" }
+            let arguments = ProcessInfo.processInfo.arguments.dropFirst().joined(separator: " ")
+            playerLog.info("launched with [\(arguments, privacy: .public)], windows: \(windows.joined(separator: "; "), privacy: .public)")
+        }
+    }
+
     // With its one window closed there is nothing left of the app to come back to.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true

@@ -14,8 +14,10 @@ final class TempoMacUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        // The player's controls stay up: see `PlayerView.show`.
-        app.launchArguments = ["-uitest-reset", "-controlsStay", "YES", "-vlcLog", "YES"]
+        // The player's controls stay up: see `PlayerView.show`. Every argument is a name
+        // with a value: AppKit takes one that stands alone for a document to open, and an
+        // app started to open a document does not open its window.
+        app.launchArguments = ["-uitest-reset", "YES", "-controlsStay", "YES", "-vlcLog", "YES"]
         app.launch()
         app.activate()
     }
