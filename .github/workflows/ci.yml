@@ -169,9 +169,10 @@ jobs:
         env:
           TEST_RUNNER_TEMPO_UITEST_SERVER: tv.tempo.test:8080
         run: |
-          # What the player did and what VLC told it, next to the screenshots.
+          # Everything the app says, next to the screenshots: what the player did, and
+          # whatever the system has to say about the app when a window does not come up.
           log stream --level info --style compact \
-            --predicate 'subsystem == "app.tempo.player"' > build/app.log 2>&1 &
+            --predicate 'process == "Tempo"' > build/app.log 2>&1 &
           set -o pipefail
           xcodebuild test \
             -project Tempo.xcodeproj -scheme TempoMac \

@@ -35,14 +35,18 @@ struct TempoApp: App {
 
     #if os(macOS)
     var body: some Scene {
-        // One window: what is playing belongs to the app, not to a window, and a second
-        // window would show the same player twice.
-        Window("Tempo", id: "main") {
+        WindowGroup {
             root
                 .tempoControls()
                 .frame(minWidth: 760, minHeight: 520)
         }
         .defaultSize(width: 1180, height: 760)
+        // One window: what is playing belongs to the app, not to a window, and a second
+        // window would show the same player twice. So there is no New Window, and
+        // `MacDelegate` turns off tabs, which are windows by another name.
+        .commands {
+            CommandGroup(replacing: .newItem) {}
+        }
     }
     #else
     var body: some Scene {
@@ -55,6 +59,10 @@ struct TempoApp: App {
 
 #if os(macOS)
 final class MacDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSWindow.allowsAutomaticWindowTabbing = false
+    }
+
     // With its one window closed there is nothing left of the app to come back to.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true

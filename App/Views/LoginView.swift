@@ -141,14 +141,7 @@ struct LoginView: View {
         .navigationTitle(mode == .first ? "" : heading)
         .inlineTitle()
         #if os(macOS)
-        // Inside the Users sheet there is no bar with a way back.
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                if mode != .first {
-                    Button("Back") { dismiss() }
-                }
-            }
-        }
+        .modifier(BackButton(shown: mode != .first) { dismiss() })
         #endif
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
@@ -205,3 +198,23 @@ struct LoginView: View {
         }
     }
 }
+
+#if os(macOS)
+/// A way back from a screen pushed inside a sheet, where the Mac has no bar to put one in.
+private struct BackButton: ViewModifier {
+    let shown: Bool
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if shown {
+            content.toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Back", action: action)
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
+#endif
