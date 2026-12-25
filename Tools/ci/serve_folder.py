@@ -3,9 +3,10 @@
 
     serve_folder.py <folder> <port>
 
-It does the job of `python3 -m http.server`, which on a Mac looks up the machine's own
-name as it starts. macOS takes that for a search of the local network and puts a
-question on the screen, over the app the tests are driving.
+It does the job of `python3 -m http.server`. With that one running on CI's Mac, macOS
+asked whether "Python" may find devices on local networks, in a box over the app the
+tests were driving. With this one, which binds to this machine and looks nothing up, it
+does not ask. Which step of the other brings the question up was not tracked down.
 """
 import functools
 import http.server

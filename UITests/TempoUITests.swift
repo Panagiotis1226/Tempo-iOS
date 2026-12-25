@@ -432,6 +432,18 @@ final class TempoUITests: XCTestCase {
         app.buttons["playerClose"].tap()
     }
 
+    /// Picks an entry from the menu at the top of a section. The menu's button is tapped
+    /// again if nothing came of it: a tap made while a sheet is still leaving is lost.
+    private func choose(_ entry: String) {
+        let item = app.buttons[entry]
+        for _ in 0..<3 where !item.exists {
+            app.buttons["browseMenu"].tap()
+            if item.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(item.exists, "the menu did not offer \(entry)")
+        item.tap()
+    }
+
     func testLocksAndHiddenCategories() {
         signInAndWait()
         app.buttons["tileLive"].tap()
@@ -446,9 +458,11 @@ final class TempoUITests: XCTestCase {
         field.tap()
         field.typeText("1234")
         app.buttons["pinOK"].tap()
-        sleep(2)
-        app.buttons["browseMenu"].tap()
-        app.buttons["Lock now"].tap()
+        // On a slow simulator the sheet stays for seconds after OK, and a tap on what is
+        // under it meanwhile goes nowhere.
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: field)
+        waitForExpectations(timeout: 20)
+        choose("Lock now")
         shot("40 locked category")
         back()
         let live = app.buttons["tileLive"]
@@ -473,8 +487,7 @@ final class TempoUITests: XCTestCase {
 
         // Hiding a category takes it off the list.
         XCTAssertTrue(app.buttons["category-3"].waitForExistence(timeout: 10))
-        app.buttons["browseMenu"].tap()
-        app.buttons["Hide categories…"].tap()
+        choose("Hide categories…")
         let toggle = app.switches["show-3"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
