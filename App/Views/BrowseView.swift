@@ -114,7 +114,7 @@ struct BrowseView: View {
                 )
                 .listRowBackground(Color.clear)
             } else {
-                Section {
+                OpeningRows {
                     if shelf.favourites > 0 { fixed("Favourites", "star.fill", shelf.favourites, .favourites) }
                     if shelf.recent > 0 { fixed("Recently watched", "clock", shelf.recent, .recent) }
                     if shelf.catchup > 0 { fixed("Catch-up", "clock.arrow.circlepath", shelf.catchup, .catchup) }

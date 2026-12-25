@@ -526,6 +526,7 @@ private struct PlayerOptions: View {
                 Text("Video decoder")
             } footer: {
                 Text("Choose Software only if the picture is black, green or broken up while the sound plays.")
+                    .wholeNote()
             }
             Section("Stream details") {
                 // Named by their labels: numbered, they would share names with the picture

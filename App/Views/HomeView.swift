@@ -298,6 +298,7 @@ struct UsersView: View {
                     }
                 } footer: {
                     Text("Each user keeps its own lists, favourites, resume positions and locks.")
+                        .wholeNote()
                 }
                 Section {
                     NavigationLink {

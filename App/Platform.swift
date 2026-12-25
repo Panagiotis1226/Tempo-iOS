@@ -137,6 +137,16 @@ enum FieldKind {
 }
 
 extension View {
+    /// For the note under a group of rows in a list. A Mac's list gives it one line and
+    /// cuts off the rest; this lets it run on for as many as it needs.
+    func wholeNote() -> some View {
+        #if os(macOS)
+        return lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+        #else
+        return self
+        #endif
+    }
+
     /// A Mac's list rows are made for a pointer and sit too close for this app's lists.
     func roomyRow() -> some View {
         #if os(macOS)
@@ -268,6 +278,21 @@ extension SearchFieldPlacement {
         return .automatic
         #else
         return .navigationBarDrawer(displayMode: .always)
+        #endif
+    }
+}
+
+/// The rows that open a list, ahead of its named groups. In a Mac's list a group with no
+/// heading still gets the room and the rule of one, an empty band above its first row, so
+/// there these rows stand in the list by themselves.
+struct OpeningRows<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        #if os(macOS)
+        content
+        #else
+        Section { content }
         #endif
     }
 }

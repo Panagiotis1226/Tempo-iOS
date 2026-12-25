@@ -457,6 +457,7 @@ private struct HiddenCategories: View {
                 }
             } footer: {
                 Text("Hidden categories are left out of the lists, of All and of search. The same choice is in each section's menu.")
+                    .wholeNote()
             }
         }
         .scrollContentBackground(.hidden)
