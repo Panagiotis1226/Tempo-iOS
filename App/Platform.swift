@@ -30,9 +30,11 @@ enum Platform {
 
     /// What the hints on screen call the two ways of choosing something.
     static let tap = "Click"
+    static let tapping = "clicking"
     static let hold = "Right-click"
     #else
     static let tap = "Tap"
+    static let tapping = "tapping"
     static let hold = "Touch and hold"
     #endif
 

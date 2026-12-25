@@ -240,7 +240,7 @@ struct SettingsPage: View {
                 Text("Software").tag(true)
             }
         } footer: {
-            Text("MPEG-TS changes channel fastest and suits most providers; if a channel will not start in one format the player tries the other by itself. With Channel preview on, tapping a channel in a Live TV list plays it in a small picture first; tap the picture, or the channel again, to watch it full screen. Only one stream is ever open. Choose the Software decoder only if the picture is black, green or broken up while the sound plays.")
+            Text("MPEG-TS changes channel fastest and suits most providers; if a channel will not start in one format the player tries the other by itself. With Channel preview on, \(Platform.tapping) a channel in a Live TV list plays it in a small picture first; \(Platform.tap.lowercased()) the picture, or the channel again, to watch it full screen. Only one stream is ever open. Choose the Software decoder only if the picture is black, green or broken up while the sound plays.")
         }
         Section {
             Picker("Picture size", selection: setting(repo.picture) { repo.picture = $0 }) {

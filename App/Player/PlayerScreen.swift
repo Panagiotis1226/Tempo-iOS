@@ -528,12 +528,13 @@ private struct PlayerOptions: View {
                 Text("Choose Software only if the picture is black, green or broken up while the sound plays.")
             }
             Section("Stream details") {
-                let rows = model.details()
-                ForEach(rows.indices, id: \.self) { i in
+                // Named by their labels: numbered, they would share names with the picture
+                // sizes above, and a Mac's list then draws those rows here a second time.
+                ForEach(model.details(), id: \.0) { label, value in
                     HStack {
-                        Text(rows[i].0).foregroundStyle(Theme.dim)
+                        Text(label).foregroundStyle(Theme.dim)
                         Spacer()
-                        Text(rows[i].1).multilineTextAlignment(.trailing)
+                        Text(value).multilineTextAlignment(.trailing)
                     }
                     .font(.subheadline)
                 }
