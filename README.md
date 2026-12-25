@@ -1,11 +1,13 @@
-# Tempo for iOS
+# Tempo for iPhone, iPad and Mac
 
-An IPTV player for iPhone and iPad. Sign in with the Xtream Codes details from
-your provider (server address, username, password) and watch live TV, movies and
-series. It is the iOS edition of [Tempo Player](https://github.com/Panagiotis1226/Tempo)
-for Android TV and Fire TV, with the same library engine and nearly the same
-features. Multi-screen is on Android only so far, and the app cannot update
-itself: iOS does not allow that outside the App Store.
+An IPTV player for iPhone, iPad and Mac. Sign in with the Xtream Codes details
+from your provider (server address, username, password) and watch live TV,
+movies and series. It is the Apple edition of
+[Tempo Player](https://github.com/Panagiotis1226/Tempo) for Android TV and Fire
+TV, with the same library engine and nearly the same features. The Mac app is
+the same app built for macOS 13 and later, Apple silicon and Intel, not the
+iPad app in a window. Multi-screen and picture enhancement are on Android only
+so far, and the app cannot update itself.
 
 Tempo comes with no channels or content of its own.
 
@@ -61,7 +63,32 @@ networking. Exception lists per domain cannot work here because the domain is
 whatever your provider gave you. If you leave the scheme off an address,
 `http://` is assumed.
 
-## Trying it
+## Trying it on a Mac
+
+Every run of CI on `main` builds the Mac app. It is not signed by a developer
+account, so macOS asks before opening it the first time; after that it opens
+like any other app and does not expire.
+
+1. Open the latest green run under **Actions → CI** and download the
+   `Tempo-mac-unsigned` artifact (you need to be signed in to GitHub). Unzip it,
+   then unzip the `Tempo-mac-unsigned.zip` inside it, and move **Tempo** to
+   Applications.
+2. Open it. macOS says it cannot check the app; close that message.
+3. Go to **System Settings → Privacy & Security**, scroll down to the line about
+   Tempo and press **Open Anyway**, then confirm.
+
+A newer build from CI is a different app as far as the Keychain is concerned,
+so after replacing the app macOS may ask for your login password before Tempo
+can read the sign-in it saved; choose *Always Allow*.
+
+To build it yourself, generate the project as below and run the **TempoMac**
+scheme with *My Mac* as the destination. No Apple ID is needed.
+
+In the player: space pauses, the up and down arrows change channel, left opens
+the channel list, left and right move through a movie, F or a double-click
+fills the screen, and Escape leaves.
+
+## Trying it on an iPhone or iPad
 
 There is no App Store or TestFlight build; both need a paid Apple Developer
 account. There are three ways to run the app, easiest first.
@@ -138,12 +165,16 @@ swift test --package-path TempoCore
 
 ## Differences from the Android app
 
-- No in-app updater. iOS does not let an app install a new version of itself.
-- No Exit button. iOS apps are closed from the app switcher.
+- No in-app updater. iOS does not let an app install a new version of itself,
+  and the Mac app has no updater yet: a new build is downloaded from CI.
+- No Exit button. iOS apps are closed from the app switcher, the Mac app by
+  closing its window.
 - "Video player: another app" opens the VLC app, the one other player that takes
   a stream address from another app.
-- Made for touch: swipe up or down to change channel, swipe right for the
-  channel list, touch and hold a category to lock or hide it.
+- Made for touch on a phone: swipe up or down to change channel, swipe right for
+  the channel list, touch and hold a category to lock or hide it. On a Mac the
+  same things are the arrow keys and a right-click.
+- No multi-screen and no picture enhancement.
 
 ## Contributing
 

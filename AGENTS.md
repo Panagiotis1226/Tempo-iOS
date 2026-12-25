@@ -1,4 +1,4 @@
-# Agent guidelines for Tempo for iOS
+# Agent guidelines for Tempo for iPhone, iPad and Mac
 
 This file is for coding agents and for people who want the short version of how
 this repository works. It is the single source of truth; `CLAUDE.md` imports it.
@@ -27,7 +27,7 @@ this repository works. It is the single source of truth; `CLAUDE.md` imports it.
   positions and sign-ins. A change needs a migration and a test that opens data
   written by the version before.
 - **Narrowing or removing the App Transport Security exception** in
-  `App/Info.plist`. Plain http providers are the normal case for this app; see
+  `App/Info.plist` or `Mac/Info.plist`. Plain http providers are the normal case for this app; see
   [Pitfalls](#pitfalls).
 - **Committing anything that signs or identifies**: certificates, provisioning
   profiles, App Store Connect keys, a real provider address, username or
@@ -57,6 +57,11 @@ open Tempo.xcodeproj
 python3 Tools/mock_panel.py &
 xcodebuild test -project Tempo.xcodeproj -scheme Tempo \
   -destination 'platform=iOS Simulator,name=iPhone 17'
+
+# The Mac app and its UI tests; these sign in to tv.tempo.test:8080, which CI
+# points at the mock panel in /etc/hosts
+xcodebuild test -project Tempo.xcodeproj -scheme TempoMac \
+  -destination 'platform=macOS'
 ```
 
 Sign in to the mock panel with server `127.0.0.1:8080`, user `demo`, password
@@ -77,14 +82,17 @@ TempoCore/         Swift package, Foundation and SQLite only. Everything that
     FreezeWatch    notices a picture that stopped under playing sound
     QuietWatch     notices a channel that stopped sending
   Tests            FakePanel is an in-memory provider with fault switches
-App/               the SwiftUI app
+App/               the SwiftUI app, built for iOS and for macOS from one source
   AppModel         shared state; republishes Repo changes to the screens
+  Platform         what the iPhone and the Mac do differently, in one place
   Player/          PlayerEngine wraps VLCKit; PlayerModel decides what to
                    open, retry and resume; PlayerScreen draws; ChannelPreview
                    is the small picture in a Live TV list
   Views/           one file per screen
+Mac/               the Mac app's Info.plist and icon; it has no code of its own
 UITests/           drives the app against the mock panel on a simulator
-Tools/             mock_panel.py and the two clips it serves
+MacUITests/        the same for the Mac app, with a pointer and a keyboard
+Tools/             mock_panel.py and the two clips it serves; ci/ for the workflow
 project.yml        XcodeGen spec; the only place build settings live
 ```
 
@@ -102,6 +110,10 @@ project.yml        XcodeGen spec; the only place build settings live
   codes, no jargon.
 - **This is an original app.** Do not copy another player's layout, artwork,
   wording or code.
+- **One app, two systems.** A screen is written once. What differs between iOS
+  and macOS goes behind a name in `App/Platform.swift`; `#if os(macOS)` in a
+  screen is for the rare thing that has no counterpart, such as the keyboard in
+  the player.
 
 ## Comments
 
@@ -120,7 +132,10 @@ conversation that led to the code.
 - A change to a screen is checked by the UI tests in CI, which save screenshots
   as artifacts. Look at them; a green run with a broken layout is not done.
 - Only the parts that changed need retesting by hand.
-- Say plainly what was not checked. Nothing here runs on a real iPhone in CI.
+- A change to anything in `App/` is a change to both apps. Look at the Mac
+  screenshots as well as the phone's.
+- Say plainly what was not checked. Nothing here runs on a real iPhone in CI,
+  and the Mac tests run on a virtual Mac with a small screen.
 
 ## Pitfalls
 
@@ -147,7 +162,17 @@ conversation that led to the code.
   is not in that list, and the next value pushed after it bounces straight
   back. Use `NavigationLink(value:)` or `nav.open(_:)`.
 - **Playback starts from a screen, not a sheet.** The player is a full-screen
-  cover on the root view; presenting it while a sheet is up fails silently.
+  cover on the root view; presenting it while a sheet is up fails silently. On
+  the Mac, which has no such cover, it is laid over the window's content.
+- **VLCKit has other defaults on the Mac.** It forces one way of drawing, pauses
+  at the end of a movie and puts up its own windows. `PlayerEngine` hands it the
+  iOS settings through the `VLCParams` default before the library is first used;
+  keep that ahead of anything that touches `VLCLibrary`.
+- **A Mac launch argument without a value is a document to open.** AppKit then
+  starts the app without its window. Pass `-name value` pairs only.
+- **Ids in a `List` are per list, not per section, on the Mac.** Two `ForEach`
+  in one list that both number their rows from 0 draw the first one's rows
+  twice.
 - **The simulator build must stay ad-hoc signed.** The Keychain refuses unsigned
   apps there. Only the device build for the IPA passes `CODE_SIGNING_ALLOWED=NO`.
 - **The project file is generated.** Change `project.yml`, never an
@@ -173,9 +198,10 @@ conversation that led to the code.
   descriptions. Whoever opens the PR is its author and answers for every line.
 - **Review fixes are new commits.** Do not rewrite a branch someone is reading.
 - **One PR, one purpose**, and keep it small.
-- **Releases.** CI attaches an unsigned `.ipa` to every run on `main`. There is
-  no TestFlight or App Store upload; that needs a paid developer account and
-  signing secrets, and is the owner's decision.
+- **Releases.** CI attaches an unsigned `.ipa` and an unsigned Mac app to every
+  run on `main`. There is no TestFlight, App Store or notarized build; those
+  need a paid developer account and signing secrets, and are the owner's
+  decision.
 
 ## After you push: CI
 
@@ -194,6 +220,12 @@ gh run view <run-id> --log-failed
   "lost the app" is a crash: read the report before anything else.
 - **IPA (unsigned)** builds for a device without signing and uploads
   `Tempo-unsigned.ipa`.
+- **Mac (UI tests)** builds the Mac app and drives it with a pointer and a
+  keyboard. The `mac-ui-test-results` artifact holds the screenshots, the
+  app's whole log (`app.log`) and VLC's own (`vlc/`), which says how the
+  picture was drawn.
+- **Mac app (unsigned)** builds for Apple silicon and Intel, signs the app to
+  run locally and uploads `Tempo-mac-unsigned`.
 
 Never report a change as finished while a check is pending or red. If a check
 fails for a reason you cannot explain, say so rather than re-running it until
