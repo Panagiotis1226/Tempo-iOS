@@ -71,15 +71,39 @@ like any other app and does not expire.
 
 1. Open the latest green run under **Actions → CI** and download the
    `Tempo-mac-unsigned` artifact (you need to be signed in to GitHub). Unzip it,
-   then unzip the `Tempo-mac-unsigned.zip` inside it, and move **Tempo** to
+   then unzip the `Tempo-mac-<number>.zip` inside it, and move **Tempo** to
    Applications.
 2. Open it. macOS says it cannot check the app; close that message.
 3. Go to **System Settings → Privacy & Security**, scroll down to the line about
    Tempo and press **Open Anyway**, then confirm.
 
-A newer build from CI is a different app as far as the Keychain is concerned,
-so after replacing the app macOS may ask for your login password before Tempo
-can read the sign-in it saved; choose *Always Allow*.
+A newer build is a different app as far as the Keychain is concerned, so after
+replacing or updating the app macOS may ask for your login password before
+Tempo can read the sign-in it saved; choose *Always Allow*.
+
+### Updates on the Mac
+
+Every build CI makes carries the number of the run that made it, shown in
+**Settings → About**. The app looks for a higher number when it opens, and when
+you press **Check for updates** there.
+
+- **A release with the Mac app in it:** Tempo offers it, downloads it, puts it in
+  its own place and opens again. macOS does not ask about the new version the
+  way it did about the first one.
+- **No release yet, only a newer build on CI:** Tempo says so and opens the
+  run's page, where you download and replace the app as above. Once there are
+  releases, builds in between are mentioned only when you ask.
+
+To publish a release: download `Tempo-mac-unsigned` from a green run, unzip it
+once, and attach the `Tempo-mac-<number>.zip` inside to a new release under any
+tag, without renaming it. The number in the file's name is how the app knows
+which build a release holds.
+
+The app has no developer's signature, so an update is trusted for where it
+comes from: the release is read from GitHub over https, the file is fetched
+from github.com only, and it must match the checksum GitHub gives for it, hold
+this app under the number the release names, and be intact. A copy built on
+your own Mac has no number and looks for no updates.
 
 To build it yourself, generate the project as below and run the **TempoMac**
 scheme with *My Mac* as the destination. No Apple ID is needed.
@@ -165,8 +189,8 @@ swift test --package-path TempoCore
 
 ## Differences from the Android app
 
-- No in-app updater. iOS does not let an app install a new version of itself,
-  and the Mac app has no updater yet: a new build is downloaded from CI.
+- No in-app updater on iOS, which does not let an app install a new version of
+  itself. The Mac app updates itself from this repository's releases.
 - No Exit button. iOS apps are closed from the app switcher, the Mac app by
   closing its window.
 - "Video player: another app" opens the VLC app, the one other player that takes

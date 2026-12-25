@@ -79,6 +79,7 @@ TempoCore/         Swift package, Foundation and SQLite only. Everything that
     Db             the catalogue: items, categories, favourites, progress
     Repo           users, settings, refresh, guide, continue watching
     Playlist       what the player is working through; last channel
+    Updates        which build is newer, from GitHub's releases and CI runs
     FreezeWatch    notices a picture that stopped under playing sound
     QuietWatch     notices a channel that stopped sending
   Tests            FakePanel is an in-memory provider with fault switches
@@ -89,7 +90,8 @@ App/               the SwiftUI app, built for iOS and for macOS from one source
                    open, retry and resume; PlayerScreen draws; ChannelPreview
                    is the small picture in a Live TV list
   Views/           one file per screen
-Mac/               the Mac app's Info.plist and icon; it has no code of its own
+Mac/               the Mac app's Info.plist and icon, and the updater, which only
+                   the Mac app has: Updater asks, downloads and replaces
 UITests/           drives the app against the mock panel on a simulator
 MacUITests/        the same for the Mac app, with a pointer and a keyboard
 Tools/             mock_panel.py and the two clips it serves; ci/ for the workflow
@@ -170,6 +172,14 @@ conversation that led to the code.
   keep that ahead of anything that touches `VLCLibrary`.
 - **A Mac launch argument without a value is a document to open.** AppKit then
   starts the app without its window. Pass `-name value` pairs only.
+- **A Mac build is known by the number of the CI run that made it.** CI passes
+  it as `TEMPO_BUILD`, the app reads it from `TempoBuild` in its Info.plist, and
+  the zip is named `Tempo-mac-<number>.zip`, which is how the updater tells
+  which build a release holds. A build made by hand has no number and checks
+  for nothing. Do not rename the file or number builds any other way.
+- **The updater asks GitHub and nobody else.** Only a debug build can be
+  pointed somewhere else, with `-updateFeed`, which is how the UI test gives it
+  an update to install. Keep that behind `#if DEBUG`.
 - **Ids in a `List` are per list, not per section, on the Mac.** Two `ForEach`
   in one list that both number their rows from 0 draw the first one's rows
   twice.
@@ -201,7 +211,9 @@ conversation that led to the code.
 - **Releases.** CI attaches an unsigned `.ipa` and an unsigned Mac app to every
   run on `main`. There is no TestFlight, App Store or notarized build; those
   need a paid developer account and signing secrets, and are the owner's
-  decision.
+  decision. So is publishing a GitHub release, which Mac apps in use then
+  install by themselves: the owner attaches a run's `Tempo-mac-<number>.zip`
+  to one. Never create, edit or delete a release yourself.
 
 ## After you push: CI
 
@@ -223,9 +235,11 @@ gh run view <run-id> --log-failed
 - **Mac (UI tests)** builds the Mac app and drives it with a pointer and a
   keyboard. The `mac-ui-test-results` artifact holds the screenshots, the
   app's whole log (`app.log`) and VLC's own (`vlc/`), which says how the
-  picture was drawn.
-- **Mac app (unsigned)** builds for Apple silicon and Intel, signs the app to
-  run locally and uploads `Tempo-mac-unsigned`.
+  picture was drawn. The last test has the app update itself for real:
+  `Tools/ci/update_fixture.sh` makes an older copy of the app and a folder that
+  answers as GitHub would about a release (`feed.log` lists what was asked).
+- **Mac app (unsigned)** builds for Apple silicon and Intel under the run's
+  number, signs the app to run locally and uploads `Tempo-mac-unsigned`.
 
 Never report a change as finished while a check is pending or red. If a check
 fails for a reason you cannot explain, say so rather than re-running it until
