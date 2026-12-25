@@ -180,6 +180,8 @@ conversation that led to the code.
 - **The updater asks GitHub and nobody else.** Only a debug build can be
   pointed somewhere else, with `-updateFeed`, which is how the UI test gives it
   an update to install. Keep that behind `#if DEBUG`.
+- **A Mac app with a sheet up does not quit.** `NSApp.terminate` returns having
+  done nothing. The updater takes its sheet down before it quits to be replaced.
 - **Ids in a `List` are per list, not per section, on the Mac.** Two `ForEach`
   in one list that both number their rows from 0 draw the first one's rows
   twice.

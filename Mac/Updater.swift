@@ -226,10 +226,19 @@ final class Updater: ObservableObject {
             }
             do {
                 try Self.openAgain(app, clearing: work)
-                NSApp.terminate(nil)
             } catch {
                 phase = .failed("The new version is in place. Quit Tempo and open it again to use it.", page: release.page)
+                return
             }
+            // An app does not quit while one of its windows has a sheet up, so this one
+            // goes first and is given the time to be gone.
+            showing = false
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            NSApp.terminate(nil)
+            // Still here, so something else is holding the app open: another sheet, most
+            // likely. The new version opens only once this one has ended, and end it must.
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            exit(0)
         }
     }
 

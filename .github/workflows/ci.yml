@@ -181,7 +181,7 @@ jobs:
           # An older copy of the app that was just built, and a stand-in for GitHub that
           # offers a newer one. The update test runs the first and expects the second.
           Tools/ci/update_fixture.sh build/derived/Build/Products/Debug/Tempo.app build/update 8090
-          python3 -m http.server 8090 --bind 127.0.0.1 --directory build/update/feed > build/feed.log 2>&1 &
+          python3 Tools/ci/serve_folder.py build/update/feed 8090 > build/feed.log 2>&1 &
           sleep 1
           curl -fsS http://127.0.0.1:8090/releases/latest
       - name: Run the UI tests
