@@ -94,9 +94,21 @@ you press **Check for updates** there.
   run's page, where you download and replace the app as above. Once there are
   releases, builds in between are mentioned only when you ask.
 
-To publish a release: download `Tempo-mac-unsigned` from a green run, unzip it
-once, and attach the `Tempo-mac-<number>.zip` inside to a new release under any
-tag, without renaming it. The number in the file's name is how the app knows
+To publish a release, open **Actions → Release → Run workflow** and press the
+green button. It takes the newest build that passed CI, checks it, and
+publishes it as `build-<number>` with the Mac app and the iPhone `.ipa`
+attached; Mac apps on an older build offer it the next time they open. The
+form has three things you can leave alone or fill in:
+
+- **Build:** the number of another green CI run, to release that one instead.
+- **Notes:** what people read in the app when the update is offered. Left
+  empty, the changes since the last release are listed.
+- **Draft:** makes the release without publishing it, so that you can look at
+  it on the Releases page first. Nobody is offered a draft.
+
+Nothing is built again for a release: the files are the ones CI tested. By
+hand it is the same thing: attach a run's `Tempo-mac-<number>.zip`, not
+renamed, to a new release. The number in the file's name is how the app knows
 which build a release holds.
 
 The app has no developer's signature, so an update is trusted for where it

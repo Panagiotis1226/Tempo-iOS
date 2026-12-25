@@ -214,8 +214,10 @@ conversation that led to the code.
   run on `main`. There is no TestFlight, App Store or notarized build; those
   need a paid developer account and signing secrets, and are the owner's
   decision. So is publishing a GitHub release, which Mac apps in use then
-  install by themselves: the owner attaches a run's `Tempo-mac-<number>.zip`
-  to one. Never create, edit or delete a release yourself.
+  install by themselves: the owner runs the **Release** workflow from the
+  Actions page. Never start that workflow, and never create, edit or delete a
+  release yourself. `Tools/ci/release.sh --dry-run` finds, fetches and checks a
+  build without publishing anything, which is how a change to it is tried.
 
 ## After you push: CI
 
@@ -242,6 +244,9 @@ gh run view <run-id> --log-failed
   answers as GitHub would about a release (`feed.log` lists what was asked).
 - **Mac app (unsigned)** builds for Apple silicon and Intel under the run's
   number, signs the app to run locally and uploads `Tempo-mac-unsigned`.
+
+**Release** is a second workflow and no check: it runs only when the owner
+starts it, and publishes a build that CI already passed.
 
 Never report a change as finished while a check is pending or red. If a check
 fails for a reason you cannot explain, say so rather than re-running it until

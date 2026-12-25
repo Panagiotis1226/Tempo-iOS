@@ -1,0 +1,46 @@
+# Publishes a build that CI made and tested as a GitHub release. Mac apps in use find it
+# there and install it by themselves, so running this is what sends an update out. It is
+# started by hand from the Actions page by someone who may write to the repository, and
+# by nothing else: no push, tag or schedule starts it.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Build to release: the number of a green CI run (#27 is 27). Empty for the newest."
+        required: false
+        type: string
+      notes:
+        description: "What is new, as people read it in the app. Empty to list the changes since the last release."
+        required: false
+        type: string
+      draft:
+        description: "Draft only: nobody is offered it until you publish it on the Releases page."
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # to make the release and its tag
+  actions: read     # to fetch the build from the CI run
+
+jobs:
+  release:
+    name: Publish a tested build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # All of it, for the list of changes since the release before.
+          fetch-depth: 0
+      - name: Publish the build
+        # What was typed into the form reaches the script as data, never as part of it.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD: ${{ inputs.build }}
+          NOTES: ${{ inputs.notes }}
+          DRAFT: ${{ inputs.draft }}
+        run: Tools/ci/release.sh
