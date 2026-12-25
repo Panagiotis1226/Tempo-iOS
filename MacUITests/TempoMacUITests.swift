@@ -67,6 +67,14 @@ final class TempoMacUITests: XCTestCase {
         XCTAssertTrue(status.waitForExistence(timeout: 90), "the lists were not downloaded")
     }
 
+    private func shot(_ name: String, of other: XCUIApplication) {
+        let window = other.windows.firstMatch
+        let attachment = XCTAttachment(screenshot: window.exists ? window.screenshot() : XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     /// The toolbar's way back to the screen before.
     private func back() {
         let toolbar = app.windows.firstMatch.toolbars.firstMatch
@@ -174,5 +182,44 @@ final class TempoMacUITests: XCTestCase {
         click("settings-library")
         sleep(2)
         shot("18 library settings")
+    }
+
+    /// The app replaces itself with a newer build and opens again. CI makes an older copy
+    /// of the app and a stand-in for GitHub that offers a newer one; see
+    /// `Tools/ci/update_fixture.sh`. Without those there is nothing to run this against.
+    func testUpdateReplacesTheAppAndOpensItAgain() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let path = environment["TEMPO_UPDATE_APP"], let feed = environment["TEMPO_UPDATE_FEED"],
+              FileManager.default.fileExists(atPath: path) else {
+            throw XCTSkip("no older copy of the app and no update to offer it")
+        }
+        app.terminate()
+        let place = URL(fileURLWithPath: path)
+        let plist = place.appendingPathComponent("Contents/Info.plist")
+        XCTAssertEqual(NSDictionary(contentsOf: plist)?["TempoBuild"] as? String, "1")
+
+        let older = XCUIApplication(url: place)
+        older.launchArguments = ["-uitest-reset", "YES", "-updateFeed", feed]
+        older.launch()
+        older.activate()
+
+        // The offer comes up by itself, over whatever screen the app opened on.
+        let update = older.descendants(matching: .any).matching(identifier: "updateNow").firstMatch
+        XCTAssertTrue(update.waitForExistence(timeout: 40), "the newer build was not offered")
+        sleep(1)
+        shot("19 update offered", of: older)
+        update.click()
+
+        XCTAssertTrue(older.wait(for: .notRunning, timeout: 180), "the app did not close to make room for the new one")
+        XCTAssertEqual(NSDictionary(contentsOf: plist)?["TempoBuild"] as? String, "999", "the app on disk is not the new build")
+
+        // Nobody opens it again but the app itself.
+        XCTAssertTrue(older.wait(for: .runningForeground, timeout: 60), "the new build did not open")
+        let server = older.descendants(matching: .any).matching(identifier: "server").firstMatch
+        XCTAssertTrue(server.waitForExistence(timeout: 40), "the new build did not come up with its window")
+        XCTAssertFalse(update.exists, "the new build offered the update it already is")
+        sleep(1)
+        shot("20 updated and open again", of: older)
+        older.terminate()
     }
 }

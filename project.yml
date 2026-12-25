@@ -40,7 +40,8 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: "NO"
   # The Mac app is the same sources as the iPhone app. What the two do differently is in
-  # App/Platform.swift; Mac/ holds only its manifest and its icon.
+  # App/Platform.swift; Mac/ holds its manifest, its icon and the one thing only it does,
+  # which is to update itself.
   TempoMac:
     type: application
     platform: macOS
@@ -72,6 +73,8 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         ENABLE_APP_SANDBOX: "NO"
         ENABLE_HARDENED_RUNTIME: "NO"
+        # CI passes the number of its run. See TempoBuild in Mac/Info.plist.
+        TEMPO_BUILD: ""
   TempoMacUITests:
     type: bundle.ui-testing
     platform: macOS

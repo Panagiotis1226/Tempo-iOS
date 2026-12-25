@@ -137,6 +137,16 @@ enum FieldKind {
 }
 
 extension View {
+    /// The Mac app looks for newer builds of itself and can put one in its own place. On
+    /// a phone that is the business of whatever installed the app.
+    func offersUpdates() -> some View {
+        #if os(macOS)
+        return modifier(UpdateOffer())
+        #else
+        return self
+        #endif
+    }
+
     /// For the note under a group of rows in a list. A Mac's list gives it one line and
     /// cuts off the rest; this lets it run on for as many as it needs.
     func wholeNote() -> some View {
@@ -293,6 +303,17 @@ struct OpeningRows<Content: View>: View {
         content
         #else
         Section { content }
+        #endif
+    }
+}
+
+/// The row in Settings that looks for a newer build, which only the Mac app has.
+struct UpdateRow: View {
+    var body: some View {
+        #if os(macOS)
+        MacUpdateRow()
+        #else
+        EmptyView()
         #endif
     }
 }

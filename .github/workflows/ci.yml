@@ -165,24 +165,44 @@ jobs:
           python3 Tools/mock_panel.py --port 8080 --verbose > build/panel.log 2>&1 &
           sleep 1
           curl -fsS "http://tv.tempo.test:8080/player_api.php?username=demo&password=demo" | head -c 200
-      - name: Build and run the UI tests
+      - name: Build the app and its UI tests
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project Tempo.xcodeproj -scheme TempoMac \
+            -destination "platform=macOS" \
+            -derivedDataPath build/derived \
+            -skipPackagePluginValidation \
+            2>&1 | tee build/xcodebuild.log \
+            | grep -E "error:|\*\* |Resolve Package|Fetching|Compiling Tempo" || true
+          grep -q "\*\* TEST BUILD SUCCEEDED \*\*" build/xcodebuild.log
+      - name: Set up an update for the app to find
+        run: |
+          # An older copy of the app that was just built, and a stand-in for GitHub that
+          # offers a newer one. The update test runs the first and expects the second.
+          Tools/ci/update_fixture.sh build/derived/Build/Products/Debug/Tempo.app build/update 8090
+          python3 -m http.server 8090 --bind 127.0.0.1 --directory build/update/feed > build/feed.log 2>&1 &
+          sleep 1
+          curl -fsS http://127.0.0.1:8090/releases/latest
+      - name: Run the UI tests
         env:
           TEST_RUNNER_TEMPO_UITEST_SERVER: tv.tempo.test:8080
+          TEST_RUNNER_TEMPO_UPDATE_FEED: http://127.0.0.1:8090
         run: |
+          export TEST_RUNNER_TEMPO_UPDATE_APP="$PWD/build/update/installed/Tempo.app"
           # Everything the app says, next to the screenshots: what the player did, and
           # whatever the system has to say about the app when a window does not come up.
           log stream --level info --style compact \
             --predicate 'process == "Tempo"' > build/app.log 2>&1 &
           set -o pipefail
-          xcodebuild test \
+          xcodebuild test-without-building \
             -project Tempo.xcodeproj -scheme TempoMac \
             -destination "platform=macOS" \
             -derivedDataPath build/derived \
             -resultBundlePath build/Tests.xcresult \
-            -skipPackagePluginValidation \
-            2>&1 | tee build/xcodebuild.log \
-            | grep -E "error:|Test Case|Test Suite|passed|failed|\*\* |Resolve Package|Fetching|Compiling Tempo|Testing started" || true
-          grep -q "\*\* TEST SUCCEEDED \*\*" build/xcodebuild.log
+            2>&1 | tee -a build/xcodebuild.log \
+            | grep -E "error:|Test Case|Test Suite|passed|failed|\*\* |Testing started" || true
+          grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*" build/xcodebuild.log
       - name: Report errors
         if: failure()
         run: python3 Tools/ci/report.py build/xcodebuild.log
@@ -209,6 +229,7 @@ jobs:
             build/results
             build/xcodebuild.log
             build/panel.log
+            build/feed.log
             build/app.log
             build/crashes
             build/vlc
@@ -234,6 +255,7 @@ jobs:
             -destination "generic/platform=macOS" \
             -derivedDataPath build/derived \
             -skipPackagePluginValidation \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" TEMPO_BUILD="$GITHUB_RUN_NUMBER" \
             2>&1 | tee build/xcodebuild.log | grep -E "error:|\*\* |Resolve Package|Fetching" || true
           grep -q "\*\* BUILD SUCCEEDED \*\*" build/xcodebuild.log
       - name: Report errors
@@ -247,13 +269,17 @@ jobs:
           codesign --verify --deep --strict "$app"
           codesign -dv "$app" 2>&1 | grep -E "Signature|Identifier|flags"
           /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" "$app/Contents/Info.plist"
+          # The build carries the number of this run, and so does the name of its file:
+          # that name is how the app tells which build a release holds, so the file is
+          # published as it is.
+          test "$(/usr/libexec/PlistBuddy -c "Print :TempoBuild" "$app/Contents/Info.plist")" = "$GITHUB_RUN_NUMBER"
           # ditto keeps the links and signatures inside the app that zip would break.
-          ditto -c -k --sequesterRsrc --keepParent "$app" build/Tempo-mac-unsigned.zip
-          ls -lh build/Tempo-mac-unsigned.zip
+          ditto -c -k --sequesterRsrc --keepParent "$app" "build/Tempo-mac-$GITHUB_RUN_NUMBER.zip"
+          ls -lh build/Tempo-mac-*.zip
       - uses: actions/upload-artifact@v6
         with:
           name: Tempo-mac-unsigned
-          path: build/Tempo-mac-unsigned.zip
+          path: build/Tempo-mac-*.zip
           if-no-files-found: error
 
   ipa:

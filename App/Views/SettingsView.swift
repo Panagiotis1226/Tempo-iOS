@@ -416,6 +416,7 @@ struct SettingsPage: View {
         Section {
             let info = Bundle.main.infoDictionary
             value("Version", "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))", tappable: false)
+            UpdateRow()
         } footer: {
             Text("Tempo plays the lists your provider gives you. It comes with no channels of its own.")
         }

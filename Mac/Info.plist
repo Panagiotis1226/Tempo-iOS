@@ -24,6 +24,10 @@
 	<string>public.app-category.video</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<!-- The number of the CI run that made this build, which is how one build is told from
+	     a newer one. Empty for a build made by hand, and then the app looks for no updates. -->
+	<key>TempoBuild</key>
+	<string>$(TEMPO_BUILD)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<!-- Most IPTV providers serve their lists and streams over plain http, on addresses
