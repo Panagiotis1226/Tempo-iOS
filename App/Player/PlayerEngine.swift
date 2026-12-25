@@ -36,6 +36,19 @@ final class PlayerEngine {
     private var picture = Repo.pictureFit
 
     private static let prepared: Void = {
+        #if os(macOS)
+        // Left to itself on a Mac, VLCKit asks for one way of drawing, which leaves the
+        // picture black where that way is not to be had, pauses at the end of a movie
+        // instead of ending it, and puts up windows of its own. It takes its settings from
+        // here when there are any, so the Mac gets the ones it uses on a phone, and VLC
+        // picks the way of drawing itself. The list it saved on an earlier start goes.
+        UserDefaults.standard.removeObject(forKey: "VLCParams")
+        UserDefaults.standard.register(defaults: ["VLCParams": [
+            "--no-color", "--no-osd", "--no-video-title-show", "--no-snapshot-preview",
+            "--http-reconnect", "--text-renderer=freetype", "--avi-index=3",
+            "--audio-resampler=soxr",
+        ]])
+        #endif
         // Player events on the main queue, as everything that listens to them is UI.
         VLCLibrary.sharedEventsConfiguration = VLCEventsLegacyConfiguration()
         VLCLog.startIfAsked()

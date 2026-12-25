@@ -124,7 +124,7 @@ struct PreviewPane: View {
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                         .accessibilityIdentifier("previewName")
-                    Text("Tap the picture to watch full screen")
+                    Text("\(Platform.tap) the picture to watch full screen")
                         .font(.caption)
                         .foregroundStyle(Theme.faint)
                 }
@@ -142,7 +142,7 @@ struct PreviewPane: View {
                     .allowsHitTesting(false)
             }
             if preview.channel == nil {
-                Text("Tap a channel to see it here")
+                Text("\(Platform.tap) a channel to see it here")
                     .font(.footnote)
                     .foregroundStyle(Theme.faint)
                     .multilineTextAlignment(.center)

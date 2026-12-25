@@ -59,8 +59,21 @@ struct TempoApp: App {
 
 #if os(macOS)
 final class MacDelegate: NSObject, NSApplicationDelegate {
+    private var firstWindow: NSObjectProtocol?
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
+        // Once, when the window first comes up: after that where it sits is the viewer's.
+        firstWindow = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            MainActor.assumeIsolated {
+                guard let self, let window = note.object as? NSWindow, !(window is NSPanel) else { return }
+                Platform.keepOnScreen(window)
+                if let token = self.firstWindow { NotificationCenter.default.removeObserver(token) }
+                self.firstWindow = nil
+            }
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -103,6 +116,8 @@ struct RootView: View {
                 PlayerScreen()
                     .environmentObject(app)
                     .id(session.id)
+                    // The room the toolbar took is the player's while it is away.
+                    .ignoresSafeArea(.container, edges: .top)
             }
         }
         .toolbar(app.player == nil ? .visible : .hidden, for: .windowToolbar)

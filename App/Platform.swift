@@ -27,6 +27,13 @@ enum Platform {
 
     #if os(macOS)
     private static var awake: NSObjectProtocol?
+
+    /// What the hints on screen call the two ways of choosing something.
+    static let tap = "Click"
+    static let hold = "Right-click"
+    #else
+    static let tap = "Tap"
+    static let hold = "Touch and hold"
     #endif
 
     /// Keeps the screen on while something is playing.
@@ -53,6 +60,18 @@ enum Platform {
 
     static func toggleFullScreen() {
         (NSApp.keyWindow ?? NSApp.mainWindow)?.toggleFullScreen(nil)
+    }
+
+    /// Brings a window that is larger than its screen, or partly off it, back inside. A
+    /// window is opened at one size whatever the screen, and a small screen has to hold it.
+    static func keepOnScreen(_ window: NSWindow) {
+        guard let area = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else { return }
+        var frame = window.frame
+        frame.size.width = min(frame.width, area.width)
+        frame.size.height = min(frame.height, area.height)
+        frame.origin.x = min(max(frame.minX, area.minX), area.maxX - frame.width)
+        frame.origin.y = min(max(frame.minY, area.minY), area.maxY - frame.height)
+        if frame != window.frame { window.setFrame(frame, display: true) }
     }
 
     /// The pointer goes away with the player's controls and comes back when moved.
@@ -116,6 +135,15 @@ enum FieldKind {
 }
 
 extension View {
+    /// A Mac's list rows are made for a pointer and sit too close for this app's lists.
+    func roomyRow() -> some View {
+        #if os(macOS)
+        return padding(.vertical, 6)
+        #else
+        return self
+        #endif
+    }
+
     /// A title in the bar rather than a large one under it. The Mac has only the one kind.
     func inlineTitle() -> some View {
         #if os(macOS)

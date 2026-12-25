@@ -362,7 +362,7 @@ struct SettingsPage: View {
                 }
             }
         } footer: {
-            Text("Touch and hold a category in Live TV, Movies or Series to lock it. Locked categories stay out of lists and search until the PIN is entered.")
+            Text("\(Platform.hold) a category in Live TV, Movies or Series to lock it. Locked categories stay out of lists and search until the PIN is entered.")
         }
     }
 

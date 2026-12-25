@@ -134,28 +134,30 @@ private struct PlayerView: View {
     /// key reaches a view on every system this runs on.
     private var keys: some View {
         Group {
-            Button("Play or pause") {
-                model.togglePlay()
-                show()
-            }
-            .keyboardShortcut(.space, modifiers: [])
             Button("Close") {
                 if panel { panel = false } else { model.close() }
             }
             .keyboardShortcut(.cancelAction)
-            Button("Full screen") { Platform.toggleFullScreen() }
-                .keyboardShortcut("f", modifiers: [])
-            Button("Back or channel list") { arrow(dx: -1, dy: 0) }
-                .keyboardShortcut(.leftArrow, modifiers: [])
-            Button("Forward") { arrow(dx: 1, dy: 0) }
-                .keyboardShortcut(.rightArrow, modifiers: [])
-            Button("Next channel") { arrow(dx: 0, dy: 1) }
-                .keyboardShortcut(.upArrow, modifiers: [])
-            Button("Previous channel") { arrow(dx: 0, dy: -1) }
-                .keyboardShortcut(.downArrow, modifiers: [])
+            Group {
+                Button("Play or pause") {
+                    model.togglePlay()
+                    show()
+                }
+                .keyboardShortcut(.space, modifiers: [])
+                Button("Full screen") { Platform.toggleFullScreen() }
+                    .keyboardShortcut("f", modifiers: [])
+                Button("Back or channel list") { arrow(dx: -1, dy: 0) }
+                    .keyboardShortcut(.leftArrow, modifiers: [])
+                Button("Forward") { arrow(dx: 1, dy: 0) }
+                    .keyboardShortcut(.rightArrow, modifiers: [])
+                Button("Next channel") { arrow(dx: 0, dy: 1) }
+                    .keyboardShortcut(.upArrow, modifiers: [])
+                Button("Previous channel") { arrow(dx: 0, dy: -1) }
+                    .keyboardShortcut(.downArrow, modifiers: [])
+            }
+            // With the channel list up, every key but Escape belongs to the list.
+            .disabled(panel)
         }
-        // With the channel list up, the keys belong to the list.
-        .disabled(panel)
         .opacity(0)
         .frame(width: 0, height: 0)
         .accessibilityHidden(true)

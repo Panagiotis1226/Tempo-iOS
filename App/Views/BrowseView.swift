@@ -194,6 +194,7 @@ struct BrowseView: View {
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(Theme.faint)
         }
+        .roomyRow()
     }
 
     // MARK: - Parental lock
