@@ -53,9 +53,9 @@ struct MovieView: View {
         }
         .screenBackground()
         .navigationTitle("Movie")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .trailingBar) {
                 FavouriteButton(item: item)
             }
         }
@@ -224,9 +224,9 @@ struct SeriesView: View {
         }
         .screenBackground()
         .navigationTitle("Series")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .trailingBar) {
                 FavouriteButton(item: item)
             }
         }
@@ -425,7 +425,7 @@ struct GuideView: View {
         }
         .screenBackground()
         .navigationTitle("Guide")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
     }
 
     private func load() async {

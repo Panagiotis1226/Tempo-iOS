@@ -76,7 +76,7 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .screenBackground()
         .navigationTitle("Settings")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
     }
 }
 
@@ -115,10 +115,11 @@ struct SettingsPage: View {
             case .about: about
             }
         }
+        .groupedForm()
         .scrollContentBackground(.hidden)
         .screenBackground()
         .navigationTitle(section.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .pinSheet($pin)
         .task(id: app.revision) {
             let images = app.images
@@ -140,7 +141,7 @@ struct SettingsPage: View {
         }
         .alert("User-Agent", isPresented: $askAgent) {
             TextField("Player name", text: $agent)
-                .textInputAutocapitalization(.never)
+                .noCapitals()
                 .autocorrectionDisabled()
             Button("Save") {
                 repo.userAgent = agent
@@ -461,7 +462,7 @@ private struct HiddenCategories: View {
         .scrollContentBackground(.hidden)
         .screenBackground()
         .navigationTitle("Hidden categories")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
     }
 }
 
@@ -494,6 +495,7 @@ struct CategoryEditor: View {
                         }
                     }
             }
+            .sheetSize()
             .preferredColorScheme(.dark)
         }
     }
@@ -528,11 +530,11 @@ struct CategoryEditor: View {
         .scrollContentBackground(.hidden)
         .screenBackground()
         .navigationTitle("\(Kind.name(kind)) categories")
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a category")
+        .inlineTitle()
+        .searchable(text: $query, placement: .alwaysShown, prompt: "Find a category")
         .autocorrectionDisabled()
         .toolbar {
-            ToolbarItem(placement: .bottomBar) {
+            ToolbarItem(placement: .bottomOrToolbar) {
                 HStack {
                     Button("Show all") { setAll(hide: false) }
                         .accessibilityIdentifier("showAll")

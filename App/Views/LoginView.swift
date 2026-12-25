@@ -66,8 +66,7 @@ struct LoginView: View {
                 VStack(spacing: 12) {
                     field("Server address", "http://example.com:8080") {
                         TextField("", text: $server)
-                            .keyboardType(.URL)
-                            .textContentType(.URL)
+                            .fieldKind(.address)
                             .focused($focus, equals: .server)
                             .submitLabel(.next)
                             .onSubmit { focus = .username }
@@ -75,7 +74,7 @@ struct LoginView: View {
                     }
                     field("Username", "") {
                         TextField("", text: $username)
-                            .textContentType(.username)
+                            .fieldKind(.username)
                             .focused($focus, equals: .username)
                             .submitLabel(.next)
                             .onSubmit { focus = .password }
@@ -90,7 +89,7 @@ struct LoginView: View {
                                     SecureField("", text: $password)
                                 }
                             }
-                            .textContentType(.password)
+                            .fieldKind(.password)
                             .focused($focus, equals: .password)
                             .submitLabel(.go)
                             .onSubmit { submit() }
@@ -105,7 +104,7 @@ struct LoginView: View {
                         }
                     }
                 }
-                .textInputAutocapitalization(.never)
+                .noCapitals()
                 .autocorrectionDisabled()
 
                 if let error {
@@ -140,7 +139,17 @@ struct LoginView: View {
         }
         .background(Theme.background.ignoresSafeArea())
         .navigationTitle(mode == .first ? "" : heading)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
+        #if os(macOS)
+        // Inside the Users sheet there is no bar with a way back.
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                if mode != .first {
+                    Button("Back") { dismiss() }
+                }
+            }
+        }
+        #endif
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
             if mode == .edit, let a = app.repo.account, server.isEmpty {

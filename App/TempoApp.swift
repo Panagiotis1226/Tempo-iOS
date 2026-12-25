@@ -1,29 +1,66 @@
-import AVFoundation
 import SwiftUI
 import TempoCore
+
+#if os(macOS)
+import AppKit
+#else
+import AVFoundation
+#endif
 
 @main
 struct TempoApp: App {
     @StateObject private var app = AppModel()
     @Environment(\.scenePhase) private var phase
 
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(MacDelegate.self) private var delegate
+    #endif
+
     init() {
+        #if !os(macOS)
         // Sound plays with the ring switch on silent, as people expect of a video app.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        #endif
     }
 
+    private var root: some View {
+        RootView()
+            .environmentObject(app)
+            .preferredColorScheme(.dark)
+            .tint(Theme.accent)
+            .onChange(of: phase) { now in
+                if now == .active { app.becameActive() }
+            }
+    }
+
+    #if os(macOS)
+    var body: some Scene {
+        // One window: what is playing belongs to the app, not to a window, and a second
+        // window would show the same player twice.
+        Window("Tempo", id: "main") {
+            root
+                .tempoControls()
+                .frame(minWidth: 760, minHeight: 520)
+        }
+        .defaultSize(width: 1180, height: 760)
+    }
+    #else
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environmentObject(app)
-                .preferredColorScheme(.dark)
-                .tint(Theme.accent)
-                .onChange(of: phase) { now in
-                    if now == .active { app.becameActive() }
-                }
+            root
         }
     }
+    #endif
 }
+
+#if os(macOS)
+final class MacDelegate: NSObject, NSApplicationDelegate {
+    // With its one window closed there is nothing left of the app to come back to.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+}
+#endif
 
 struct RootView: View {
     @EnvironmentObject private var app: AppModel
@@ -41,10 +78,23 @@ struct RootView: View {
                 }
             }
         }
+        #if os(macOS)
+        // A Mac window has no cover to present: the player is laid over everything in it,
+        // and the window's toolbar is put away for as long as it is there.
+        .overlay {
+            if let session = app.player {
+                PlayerScreen()
+                    .environmentObject(app)
+                    .id(session.id)
+            }
+        }
+        .toolbar(app.player == nil ? .visible : .hidden, for: .windowToolbar)
+        #else
         .fullScreenCover(item: $app.player) { _ in
             PlayerScreen()
                 .environmentObject(app)
         }
+        #endif
         .overlay(alignment: .bottom) {
             if let toast = app.toast {
                 Text(toast)

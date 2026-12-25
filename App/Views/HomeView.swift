@@ -34,7 +34,7 @@ struct HomeView: View {
             .screenBackground()
             .navigationTitle("Tempo")
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .leadingBar) {
                     Button {
                         users = true
                     } label: {
@@ -47,7 +47,7 @@ struct HomeView: View {
                     }
                     .accessibilityIdentifier("users")
                 }
-                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                ToolbarItemGroup(placement: .trailingBar) {
                     NavigationLink(value: Route.search) {
                         Image(systemName: "magnifyingglass")
                     }
@@ -319,7 +319,7 @@ struct UsersView: View {
             .scrollContentBackground(.hidden)
             .screenBackground()
             .navigationTitle("Users")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -338,6 +338,7 @@ struct UsersView: View {
                 Text("Favourites, resume positions and locks for this user are deleted from this device.")
             }
         }
+        .sheetSize(width: 480, height: 560)
         .preferredColorScheme(.dark)
     }
 

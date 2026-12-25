@@ -1,7 +1,6 @@
 import Foundation
 import SwiftUI
 import TempoCore
-import UIKit
 
 /// Everything the player does that is not drawing: which stream to open and in which form,
 /// what to do when it will not start or drops, where a movie was left, which channel comes next.
@@ -85,7 +84,7 @@ final class PlayerModel: ObservableObject {
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-        UIApplication.shared.isIdleTimerDisabled = true
+        Platform.keepAwake(true)
         playCurrent()
     }
 
@@ -99,7 +98,7 @@ final class PlayerModel: ObservableObject {
         timer?.invalidate()
         timer = nil
         engine.shutDown()
-        UIApplication.shared.isIdleTimerDisabled = false
+        Platform.keepAwake(false)
         app.player = nil
         app.touch()
     }

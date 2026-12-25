@@ -45,8 +45,8 @@ struct SearchView: View {
         .scrollContentBackground(.hidden)
         .screenBackground()
         .navigationTitle("Search")
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Channels, movies and series")
+        .inlineTitle()
+        .searchable(text: $query, placement: .alwaysShown, prompt: "Channels, movies and series")
         .autocorrectionDisabled()
         .task(id: "\(words)|\(app.revision)") {
             guard words.count >= 2 else {

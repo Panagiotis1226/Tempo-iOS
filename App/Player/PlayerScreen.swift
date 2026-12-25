@@ -1,8 +1,14 @@
 import SwiftUI
 import TempoCore
-import UIKit
 
-/// The picture, with controls that come up on a tap and go away by themselves.
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+
+/// The picture, with controls that come up on a tap, or on the Mac when the pointer moves,
+/// and go away by themselves.
 struct PlayerScreen: View {
     @EnvironmentObject private var app: AppModel
 
@@ -25,6 +31,9 @@ private struct PlayerView: View {
     @State private var scrub: Double?
     @State private var dragging = false
     @State private var settling: Task<Void, Never>?
+    /// When the controls were last asked for, so that a moving pointer does not ask again
+    /// for every point it crosses.
+    @State private var shownAt = Date.distantPast
 
     init(app: AppModel) {
         _model = StateObject(wrappedValue: PlayerModel(app: app))
@@ -38,8 +47,16 @@ private struct PlayerView: View {
             Color.clear
                 .contentShape(Rectangle())
                 .ignoresSafeArea()
+                #if os(macOS)
+                .onTapGesture(count: 2) { Platform.toggleFullScreen() }
+                .onTapGesture { controls ? hide() : show() }
+                .onContinuousHover { phase in
+                    if case .active = phase, !controls || Date().timeIntervalSince(shownAt) > 1 { show() }
+                }
+                #else
                 .onTapGesture { controls ? hide() : show() }
                 .gesture(DragGesture(minimumDistance: 60).onEnded(swiped))
+                #endif
                 .accessibilityIdentifier("playerSurface")
 
             if model.loading && model.message == nil {
@@ -55,10 +72,13 @@ private struct PlayerView: View {
                 ChannelPanel(model: model) { panel = false }
                     .transition(.move(edge: .leading))
             }
+            #if os(macOS)
+            keys
+            #endif
         }
         .animation(.easeOut(duration: 0.18), value: controls)
         .animation(.easeOut(duration: 0.2), value: panel)
-        .statusBarHidden(!controls)
+        .statusBarGone(!controls)
         .persistentSystemOverlays(controls ? .automatic : .hidden)
         .onAppear {
             model.start()
@@ -74,7 +94,7 @@ private struct PlayerView: View {
         }
         .alert("Go to channel", isPresented: $askNumber) {
             TextField("Channel number", text: $typed)
-                .keyboardType(.numberPad)
+                .fieldKind(.digits)
             Button("Go") {
                 if let n = Int(typed.trimmingCharacters(in: .whitespaces)) { model.jump(toNumber: n) }
             }
@@ -86,6 +106,7 @@ private struct PlayerView: View {
 
     private func show() {
         controls = true
+        shownAt = Date()
         hiding?.cancel()
         // The UI tests start the app with "-controlsStay YES": a test takes seconds over each
         // step and cannot count on finding a button that leaves by itself.
@@ -93,7 +114,12 @@ private struct PlayerView: View {
         hiding = Task {
             try? await Task.sleep(nanoseconds: 5_000_000_000)
             // Controls stay up while paused or while something is wrong: that is when they are needed.
-            if !Task.isCancelled, model.playing, model.message == nil, scrub == nil { controls = false }
+            if !Task.isCancelled, model.playing, model.message == nil, scrub == nil {
+                controls = false
+                #if os(macOS)
+                if !panel && !options && !askNumber { Platform.hidePointerUntilMoved() }
+                #endif
+            }
         }
     }
 
@@ -101,6 +127,50 @@ private struct PlayerView: View {
         hiding?.cancel()
         controls = false
     }
+
+    #if os(macOS)
+    /// The keyboard: space to pause, the arrows to move through a movie or between
+    /// channels, F for the whole screen, Escape to leave. Buttons nobody sees are how a
+    /// key reaches a view on every system this runs on.
+    private var keys: some View {
+        Group {
+            Button("Play or pause") {
+                model.togglePlay()
+                show()
+            }
+            .keyboardShortcut(.space, modifiers: [])
+            Button("Close") {
+                if panel { panel = false } else { model.close() }
+            }
+            .keyboardShortcut(.cancelAction)
+            Button("Full screen") { Platform.toggleFullScreen() }
+                .keyboardShortcut("f", modifiers: [])
+            Button("Back or channel list") { arrow(dx: -1, dy: 0) }
+                .keyboardShortcut(.leftArrow, modifiers: [])
+            Button("Forward") { arrow(dx: 1, dy: 0) }
+                .keyboardShortcut(.rightArrow, modifiers: [])
+            Button("Next channel") { arrow(dx: 0, dy: 1) }
+                .keyboardShortcut(.upArrow, modifiers: [])
+            Button("Previous channel") { arrow(dx: 0, dy: -1) }
+                .keyboardShortcut(.downArrow, modifiers: [])
+        }
+        // With the channel list up, the keys belong to the list.
+        .disabled(panel)
+        .opacity(0)
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
+    }
+
+    private func arrow(dx: Int, dy: Int) {
+        if model.isLive {
+            if dy != 0, model.canZap { model.zap(dy) }      // up for the next channel, as on a remote
+            if dx < 0 { panel = true }
+        } else if dx != 0, model.seekable {
+            model.skip(dx > 0 ? 30 : -10)
+        }
+        show()
+    }
+    #endif
 
     private func swiped(_ drag: DragGesture.Value) {
         let (dx, dy) = (drag.translation.width, drag.translation.height)
@@ -408,7 +478,7 @@ private struct PlayerOptions: View {
                 list
             }
             .navigationTitle("Playback")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -416,6 +486,7 @@ private struct PlayerOptions: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .sheetSize(width: 440, height: 560)
         .preferredColorScheme(.dark)
     }
 
@@ -484,6 +555,46 @@ private struct PlayerOptions: View {
     }
 }
 
+#if os(macOS)
+/// Hosts the engine's view and tells it when the window changes size.
+struct VideoSurface: NSViewRepresentable {
+    let engine: PlayerEngine
+
+    func makeNSView(context: Context) -> Host {
+        Host(engine: engine)
+    }
+
+    func updateNSView(_ view: Host, context: Context) {}
+
+    final class Host: NSView {
+        private let engine: PlayerEngine
+
+        init(engine: PlayerEngine) {
+            self.engine = engine
+            super.init(frame: .zero)
+            wantsLayer = true
+            layer?.backgroundColor = NSColor.black.cgColor
+            addSubview(engine.surface)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("not used")
+        }
+
+        override func layout() {
+            super.layout()
+            engine.surface.frame = bounds
+            engine.surfaceResized()
+        }
+
+        // Clicks are for the controls drawn over the picture, not for the picture.
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            nil
+        }
+    }
+}
+#else
 /// Hosts the engine's view and tells it when the screen turns.
 struct VideoSurface: UIViewRepresentable {
     let engine: PlayerEngine
@@ -516,3 +627,4 @@ struct VideoSurface: UIViewRepresentable {
         }
     }
 }
+#endif

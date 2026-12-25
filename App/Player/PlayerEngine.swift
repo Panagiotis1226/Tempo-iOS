@@ -1,6 +1,11 @@
 import TempoCore
-import UIKit
 import VLCKit
+
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// The video engine: VLCKit behind a small surface the rest of the app can use without
 /// knowing it. VLC plays what providers actually send (MPEG-TS, HLS, MKV, AVI), which the
@@ -18,7 +23,7 @@ final class PlayerEngine {
     }
 
     /// Where the picture is drawn.
-    let surface = UIView()
+    let surface = PlatformView()
 
     /// Called on the main thread for every change of state of the stream opened last.
     var onState: ((State) -> Void)?
@@ -38,8 +43,13 @@ final class PlayerEngine {
 
     init() {
         _ = Self.prepared
+        #if os(macOS)
+        surface.wantsLayer = true
+        surface.layer?.backgroundColor = NSColor.black.cgColor
+        #else
         surface.backgroundColor = .black
         surface.isUserInteractionEnabled = false
+        #endif
         player = VLCMediaPlayer()
         player.drawable = surface
         observer = NotificationCenter.default.addObserver(

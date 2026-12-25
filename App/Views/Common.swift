@@ -198,8 +198,7 @@ struct PinPrompt: View {
                         .multilineTextAlignment(.center)
                 }
                 SecureField("PIN", text: $pin)
-                    .keyboardType(.numberPad)
-                    .textContentType(.oneTimeCode)
+                    .pinField()
                     .multilineTextAlignment(.center)
                     .font(.title2.monospacedDigit())
                     .padding(12)
@@ -241,7 +240,7 @@ struct PinPrompt: View {
             .padding(20)
             .screenBackground()
             .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -250,6 +249,7 @@ struct PinPrompt: View {
             .onAppear { focused = true }
         }
         .presentationDetents([.medium])
+        .sheetSize(width: 380, height: 300)
         .preferredColorScheme(.dark)
     }
 }

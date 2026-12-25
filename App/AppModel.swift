@@ -1,7 +1,12 @@
 import Foundation
 import SwiftUI
 import TempoCore
+
+#if os(macOS)
+import AppKit
+#else
 import UIKit
+#endif
 
 /// One thing to play, handed to the player screen. The list it belongs to is `AppModel.playlist`.
 struct PlaySession: Identifiable {
@@ -31,7 +36,15 @@ final class AppModel: ObservableObject {
     init() {
         let files = FileManager.default
         let support = files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Tempo", isDirectory: true)
+        #if os(macOS)
+        // A Mac app outside the sandbox shares ~/Library/Caches with everything else, and
+        // clearing the cache deletes this folder: it has to be one nothing else can own.
+        let caches = files.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("app.tempo.player", isDirectory: true)
+            .appendingPathComponent("Pictures", isDirectory: true)
+        #else
         let caches = files.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Pictures", isDirectory: true)
+        #endif
         let defaults = UserDefaults.standard
         let settings = DefaultsStore(defaults)
         let secrets = KeychainStore(service: "app.tempo.player.accounts", fallback: settings)
@@ -186,6 +199,20 @@ final class AppModel: ObservableObject {
     /// Hands a stream to the VLC app, for people who prefer it or for a stream the built-in
     /// player will not play.
     func openElsewhere(_ entry: PlayEntry) {
+        #if os(macOS)
+        // VLC for Mac takes a stream as a document to open; it has no address scheme of
+        // its own for that.
+        guard let url = URL(string: entry.url) else { return }
+        guard let vlc = Platform.vlcApp else {
+            show("VLC is not installed. Get it from videolan.org, or switch Video player back to Built-in in Settings.")
+            return
+        }
+        NSWorkspace.shared.open([url], withApplicationAt: vlc, configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, error in
+            if error != nil {
+                Task { @MainActor in self?.show("VLC could not be opened. Switch Video player back to Built-in in Settings.") }
+            }
+        }
+        #else
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")
         let encoded = entry.url.addingPercentEncoding(withAllowedCharacters: allowed) ?? entry.url
@@ -195,5 +222,6 @@ final class AppModel: ObservableObject {
                 Task { @MainActor in self?.show("VLC is not installed. Get it from the App Store, or switch Video player back to Built-in in Settings.") }
             }
         }
+        #endif
     }
 }

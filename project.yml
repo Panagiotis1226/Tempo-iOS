@@ -5,6 +5,7 @@ options:
   bundleIdPrefix: app.tempo
   deploymentTarget:
     iOS: "16.0"
+    macOS: "13.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -38,6 +39,53 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: "NO"
+  # The Mac app is the same sources as the iPhone app. What the two do differently is in
+  # App/Platform.swift; Mac/ holds only its manifest and its icon.
+  TempoMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+          - Assets.xcassets
+      - path: Mac
+        excludes:
+          - Info.plist
+    dependencies:
+      - package: VLCKit
+        product: VLCKit
+      - package: TempoCore
+        product: TempoCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.tempo.player
+        PRODUCT_NAME: Tempo
+        INFOPLIST_FILE: Mac/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: "NO"
+        # Signed "to run locally": there is no developer account behind this app. The
+        # sandbox and the hardened runtime are for notarised and App Store builds, and
+        # the hardened runtime would refuse VLC's libraries without a team to match.
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_APP_SANDBOX: "NO"
+        ENABLE_HARDENED_RUNTIME: "NO"
+  TempoMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: MacUITests
+    dependencies:
+      - target: TempoMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.tempo.player.macuitests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: TempoMac
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
   TempoUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -62,5 +110,18 @@ schemes:
       config: Debug
       targets:
         - TempoUITests
+    archive:
+      config: Release
+  TempoMac:
+    build:
+      targets:
+        TempoMac: all
+        TempoMacUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - TempoMacUITests
     archive:
       config: Release

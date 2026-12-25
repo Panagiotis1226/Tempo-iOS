@@ -43,11 +43,11 @@ struct BrowseView: View {
         }
         .screenBackground()
         .navigationTitle(name)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .searchable(text: $query, prompt: "Search \(name)")
         .autocorrectionDisabled()
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .trailingBar) {
                 Menu {
                     Button {
                         app.refresh([kind], name)
@@ -238,7 +238,7 @@ struct ItemsView: View {
         ItemsList(spec: spec, query: query)
             .screenBackground()
             .navigationTitle(spec.title)
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .searchable(text: $query, prompt: "Search in \(spec.title)")
             .autocorrectionDisabled()
     }
@@ -282,7 +282,7 @@ struct ItemsList: View {
             }
         }
         .toolbar {
-            ToolbarItemGroup(placement: .navigationBarTrailing) {
+            ToolbarItemGroup(placement: .trailingBar) {
                 if selecting {
                     Button("Done") { endSelecting() }
                         .accessibilityIdentifier("selectDone")
